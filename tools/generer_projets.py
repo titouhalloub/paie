@@ -50,6 +50,7 @@ def main():
     ap.add_argument('--modele', default='01.json')
     ap.add_argument('--sortie', default='projets')
     ap.add_argument('--premier', default=2, type=int, help='numero du premier nouveau projet')
+    ap.add_argument('--seulement', default='', help='codes de corps a generer, separes par des virgules (les autres sont ignores)')
     ap.add_argument('fichiers', nargs='+')
     a = ap.parse_args()
     model = json.load(open(a.modele, encoding='utf-8'))
@@ -122,7 +123,8 @@ def main():
     # 3) un projet par CORPS de la base (et non par intitule de grade du decision) ; les paramedicaux (corps du modele) restent dans le projet 01
     CORPS = collections.OrderedDict([
         ('800', 'Biologistes S.P'), ('1200', 'Psychologues de santé publique'), ('1100', 'Auxiliaires médicaux en anesthesie - réanimation de santé publique'),
-        ('1000', 'Sages femmes de sante publique'), ('100', 'Praticiens Médicaux'), ('1400', 'Praticiens médicaux spécialistes s.p')])
+        ('1000', 'Sages femmes de sante publique'), ('100', 'Praticiens Médicaux'), ('1400', 'Praticiens médicaux spécialistes s.p'),
+        ('300', 'Administratif 91/108'), ('1500', 'Corps O.P'), ('1600', 'Administrateur service sanitaire')])
     def corps_code(t):
         if 'التخذير' in t or 'التخدير' in t: return '1100'
         if 'البيولوجي' in t: return '800'
@@ -130,6 +132,9 @@ def main():
         if 'القابلات' in t: return '1000'
         if 'المتخصصين' in t: return '1400'
         if 'الممارسين' in t: return '100'
+        if 'مصالح الصحة' in t: return '1600'
+        if 'العمال المهنيين' in t or 'العمال المهنيون' in t: return '1500'
+        if t.strip() and not any(w in t for w in ('الصحة العمومية', 'شبه')): return '300'   # corps administratifs (متصرفون، ملحقون، أعوان الادارة، كتاب، محاسبون، مهندسون، تقنيون...)
         return model['filtres'].get('corps') or '200'      # infirmiers, aides-soignants, laborantins... = paramedicaux
     fin = model['agents'][0]['fin'] if model['agents'] else '12/2026'
     def mk(r):
@@ -137,7 +142,10 @@ def main():
     extra = collections.defaultdict(list)
     for i, r in enumerate(recs):
         if i not in known:
-            extra[corps_code(r['corps'])].append(r)
+            cc = corps_code(r['corps'])
+            if a.seulement and cc not in a.seulement.split(','):
+                continue
+            extra[cc].append(r)
     base_code = model['filtres'].get('corps') or '200'
     n_extra = len(extra.get(base_code, []))
     if n_extra:
