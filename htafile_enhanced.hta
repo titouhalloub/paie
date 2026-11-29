@@ -1062,6 +1062,11 @@ function buildXls(sheets) {
   o.push('<Style ss:ID="n"><Alignment ss:Vertical="Center" ss:WrapText="1"/>' + f + '/><NumberFormat ss:Format="#,##0.00"/>' + bd + '</Style>');
   o.push('<Style ss:ID="bn">' + f + ' ss:Bold="1"/><Alignment ss:Vertical="Center" ss:WrapText="1"/><Interior ss:Color="#EEF3FA" ss:Pattern="Solid"/><NumberFormat ss:Format="#,##0.00"/>' + bd + '</Style>');
   o.push('<Style ss:ID="d">' + f + '/><NumberFormat ss:Format="yyyy\\-mm\\-dd"/>' + bd + '</Style>');
+  o.push('<Style ss:ID="kh"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1" ss:ReadingOrder="RightToLeft"/>' + f + ' ss:Bold="1"/>' + bd + '</Style>');
+  o.push('<Style ss:ID="kc"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1" ss:ReadingOrder="RightToLeft"/>' + f + '/>' + bd + '</Style>');
+  o.push('<Style ss:ID="kn"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/>' + f + ' ss:Bold="1"/><NumberFormat ss:Format="#,##0.00"/>' + bd + '</Style>');
+  o.push('<Style ss:ID="pr"><Alignment ss:Horizontal="Right" ss:Vertical="Center" ss:ReadingOrder="RightToLeft"/>' + f + ' ss:Bold="1"/></Style>');
+  o.push('<Style ss:ID="pc"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:ReadingOrder="RightToLeft"/>' + f + ' ss:Bold="1"/></Style>');
   o.push('<Style ss:ID="pad"><Alignment ss:Vertical="Bottom"/>' + f + '/></Style>');
   var nb = '<Borders><Border ss:Position="Bottom" ss:LineStyle="None"/><Border ss:Position="Left" ss:LineStyle="None"/><Border ss:Position="Right" ss:LineStyle="None"/><Border ss:Position="Top" ss:LineStyle="None"/></Borders>';
   var ae = '<Font ss:FontName="Arabic Transparent" x:CharSet="178" ss:Size=';
@@ -2536,9 +2541,11 @@ function rpBandSheet(spec, prof) {
   return { rtl: true, name: spec.name, w: widths, rows: rows, page: prof, footer: true, printRow: 0, banded: true, plan: { scale: scale, breaks: breaks }, scale: scale, eff: Math.round(font * scale) / 100,
            pages: pages.length, matPages: (function(){var c=[],z,y,m;for(z=0;z<pages.length;z++){m=[];for(y=0;y<pages[z].length;y++)m.push(pages[z][y].mat);c.push(m);}return c;})(), counts: (function(){var c=[],z;for(z=0;z<pages.length;z++)c.push(pages[z].length);return c;})(), forced: !!fc, bands: nb, agents: G, warns: warns, checked: checked, bad: bad, perBand: per };
 }
-/* ---------- "بيان تكميلي" : montants du rappel ranges par article budgetaire (etape qui precede l import dans les cartes d engagement) ---------- */
-function rpSuppSheet(prof,d){
-  var cfgSave=engCfg,cfg=null,f,i,j,k,rub,kind,key,art,sel,tot,by={},ord=[],unk=[],cot=0,rows=[],r,nC=12,cw,w=[],cap=prof.W*RP_SAFE_W,hdr="",per={d1:"",d2:""},yr="",a,sorted,blk,q,t,m,ch,warns=[];
+/* ---------- "بيان تكميلي" : montants du rappel ranges par article budgetaire (etape qui precede l import dans les cartes d engagement) ----------
+   Mise en page = modele de l EPH : 12 colonnes (4 blocs titre / chapitre / article), logique de droite a gauche ; le miroir Excel est fait par mirrorRows (lignes "gr"). */
+function rpSuppSheet(prof,d,prevSheets){
+  var cfgSave=engCfg,cfg=null,f,i,j,rub,kind,key,sel,tot,by={},ord=[],unk=[],cot=0,rows=[],r,nC=12,cw,w=[],cap=prof.W*RP_SAFE_W,capH=prof.H*RP_SAFE_H,per={d1:"",d2:""},a,sorted,blk=[],q,ch,warns=[],corpsN=[],seenC={},emp,corpsTxt="",yrF,pgs=0,hTot=0,scale=100;
+  var A=function(u){return u;};
   try{f=engFileFind("config_engagements.json");if(f)cfg=projReadFile(f);}catch(e0){cfg=null;}
   if(!cfg||!cfg.articles||!cfg.articles.length)cfg=engDefaultCfg();
   if(!cfg.rubriques)cfg.rubriques={};
@@ -2563,46 +2570,60 @@ function rpSuppSheet(prof,d){
     for(q=0;q<pc.length;q++){if(by.hasOwnProperty("k"+pc[q][0])){delete by["k"+pc[q][0]];ord.splice(ord.indexOf(pc[q][0]),1);}}
     if(cot>0)for(q=0;q<pc.length;q++){by["k"+pc[q][0]]=r2(cot*pc[q][1]);ord.push(pc[q][0]);}
     sorted=ord.slice(0).sort(function(x,y){var a1=x.split("."),b1=y.split(".");return (a1[0]-b1[0])||(a1[1]-b1[1])||(a1[2]-b1[2]);});
-    blk=[];
-    for(i=0;i<sorted.length;i++){a=engArt(sorted[i]);ch=sorted[i].split(".");blk.push({t:ch[0],b:ch[1],m:ch[2],mt:a?a.mt:"",v:by["k"+sorted[i]]});}
+    for(i=0;i<sorted.length;i++){ch=sorted[i].split(".");blk.push({t:ch[0],b:ch[1],m:ch[2],v:by["k"+sorted[i]]});}
   }finally{engCfg=cfgSave;}
   try{per=engPeriod();}catch(e1){}
-  yr=per.d2?per.d2.substring(0,4):"";
+  for(i=0;i<rpEmployees.length;i++){emp=rpEmployees[i];if(emp.corpsName&&!seenC["k"+emp.corpsName]){seenC["k"+emp.corpsName]=true;corpsN.push(emp.corpsName);}}
+  corpsTxt=corpsN.join(" + ");
+  yrF=(engReg&&engReg.annee)?String(engReg.annee):String(new Date().getFullYear());
+  if(prevSheets)for(i=0;i<prevSheets.length;i++)if(prevSheets[i])pgs+=prevSheets[i].pages||0;
   cw=Math.floor(cap/nC);for(i=0;i<nC;i++)w.push(cw);
-  function row(h,cells){cells.h=h;rows.push(cells);}
-  function span(n,txt,st,start){var c=[X("S",txt,st,n-1,start)],z;return c;}
-  row(28,[X("S",RP_E1,"e1",nC-1)]);
-  row(28,[X("S",RP_E2,"e1",nC-1)]);
-  row(24,[X("S",ENTETE1,"e2",5)]);
-  row(24,[X("S",ENTETE2,"e2",5)]);
-  row(10,[]);
-  var ttl=trim($("rpTitle")?$("rpTitle").value:"");
-  row(30,[X("S","\u0628\u064a\u0627\u0646 \u0645\u062e\u0644\u0641\u0627\u062a \u0627\u0644\u062a\u0631\u0642\u064a\u0629 \u0641\u064a \u0627\u0644\u062f\u0631\u062c\u0627\u062a"+(ttl?" - "+ttl:""),"e1",nC-1)]);
-  row(24,[X("S","\u0645\u064a\u0632\u0627\u0646\u064a\u0640\u0640\u0640\u0629 \u0627\u0644\u062a\u0633\u064a\u064a\u0640\u0640\u0640\u0631"+(yr?" "+yr:""),"e2",nC-1)]);
-  row(22,[X("S","\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0644\u0645\u062e\u062a\u0644\u0641 \u0627\u0644\u0623\u0628\u0648\u0627\u0628 \u0627\u0644\u0645\u0639\u062a\u0645\u062f\u0629"+(per.d1?" : "+per.d1+" - "+per.d2:""),"b",nC-1)]);
-  var total=0,qq,zz,part,cell3;
-  for(i=0;i<blk.length;i+=4){
-    part=blk.slice(i,i+4);
-    r=[];for(qq=0;qq<4;qq++)r.push(X("S","\u0627\u0644\u0639\u0646\u0648\u0627\u0646","h"),X("S","\u0627\u0644\u0628\u0627\u0628","h"),X("S","\u0627\u0644\u0645\u0627\u062f\u0629","h"));
-    row(24,r);
-    r=[];for(qq=0;qq<4;qq++){
-      if(qq<part.length)r.push(X("S",part[qq].t,"cx"),X("S",part[qq].b,"cx"),X("S",part[qq].m,"cx"));
-      else r.push(X("S","","cx"),X("S","","cx"),X("S","","cx"));
-    }
-    row(24,r);
-    r=[];for(qq=0;qq<4;qq++){
-      if(qq<part.length){r.push(X("N",""+part[qq].v,"bn",2),X("E","","bn"),X("E","","bn"));if(part[qq].t==="1")total=r2(total+part[qq].v);}
-      else r.push(X("S","","cx",2),X("E","","cx"),X("E","","cx"));
-    }
-    row(26,r);
+  /* constructeurs de lignes (ordre logique : colonne 1 = a droite) */
+  function row(h,cells,gr){cells.h=h;if(gr)cells.gr=true;rows.push(cells);hTot+=h;}
+  function blank(h){row(h,[]);}
+  function across(h,txt,st,n,startRight){var c=[X("S",txt,st)],z;for(z=1;z<n;z++)c.push(X("E","",st));row(h,c);}
+  function g(h,parts){ /* parts : [colSpan,style,text,type] ; une ligne "gr" avec fusions */
+    var c=[],z,p,x;for(z=0;z<parts.length;z++){p=parts[z];x=X(p[3]||"S",p[2],p[1]);if(p[0]>1)x.m=p[0]-1;c.push(x);}
+    row(h,c,true);
   }
-  if(!blk.length)row(24,[X("S","\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u0627\u0644\u063a \u0645\u0635\u0646\u0651\u0641\u0629","b",nC-1)]);
-  row(26,[X("S","\u0627\u0644\u0645\u062c\u0645\u0648\u0639 (\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0623\u0648\u0644)","b",8),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("N",""+total,"bn",2),X("E","","bn"),X("E","","bn")]);
-  row(14,[]);
-  row(24,[X("S","\u0627\u0644\u0622\u0645\u0640\u0631 \u0628\u0627\u0644\u0635\u0640\u0631\u0641","b",5),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("S","\u062a\u0623\u0634\u064a\u0631\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628 \u0627\u0644\u0645\u0627\u0644\u064a","b",5),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b")]);
-  row(60,[X("S","","cx",5),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("S","","cx",5),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx")]);
-  for(i=0;i<unk.length;i++)warns.push("\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a : \u0645\u0646\u062d\u0629 \u063a\u064a\u0631 \u0645\u0631\u0628\u0648\u0637\u0629 \u0628\u0645\u0627\u062f\u0629 : "+unk[i]);
-  return {rtl:true,name:"\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a",w:w,rows:rows,page:prof,footer:false,printRow:0,banded:true,plan:{scale:100,breaks:[]},scale:100,eff:RP_FONT_SIZE,pages:1,bands:1,agents:0,warns:warns,checked:0,bad:0};
+  var E_=function(n,st){return [n,st||"pr",""];};
+  var ttl="بيان مخلفات الترقية في الدرجات"+(corpsTxt?" لسلك "+corpsTxt:"");
+  across(28,RP_E1,"e1",nC);
+  blank(8);
+  across(24,"مديريــة الصحــة و السكــان لولايـــة الجلفـــة","e2",6);
+  across(24,ENTETE2,"e2",6);
+  blank(10);
+  across(30,ttl,"e4",nC);
+  blank(10);
+  g(24,[E_(1),[3,"pc","تأشيرة المراقب المالي"],E_(4),[3,"pc","كيفيــة الدفــع"],E_(1)]);
+  g(22,[E_(1),E_(3),E_(4),[3,"pc","صك بريدي جاري"],E_(1)]);
+  blank(44);
+  across(26,"ميزانيـــة التسييـــر","e4",nC);
+  blank(8);
+  g(24,[[12,"pr","المبلغ بالأرقام لمختلف الأبواب المعتمدة * الموظفين"+(corpsTxt?" سلك "+corpsTxt:"")]]);
+  var ROMAN={"1":"I","2":"II","3":"III","4":"IV"},qq,part,pp,hd,vl,am,tot1=0,bi;
+  for(bi=0;bi<blk.length||bi===0;bi+=4){
+    part=blk.slice(bi,bi+4);hd=[];vl=[];am=[];
+    for(qq=0;qq<4;qq++){
+      hd.push([1,"kh","العنوان"],[1,"kh","الباب"],[1,"kh","المادة"]);
+      if(qq<part.length){
+        vl.push([1,"kc",ROMAN[part[qq].t]||part[qq].t],[1,"kc",part[qq].b],[1,"kc",part[qq].m]);
+        am.push([3,"kn",""+part[qq].v,"N"]);if(part[qq].t==="1")tot1=r2(tot1+part[qq].v);
+      }else{vl.push([1,"kc",""],[1,"kc",""],[1,"kc",""]);am.push([3,"kn",""]);}
+    }
+    g(24,hd);g(24,vl);g(26,am);blank(8);blank(8);
+    if(!blk.length)break;
+  }
+  blank(10);
+  g(26,[[3,"pr","البيان التكميلي رقم :"],[3,"pc","الآمــر بالصــرف"],[3,"pc","التسييــــر : "+yrF],[3,"pc","من : 01-01-"+yrF+" إلى غايــة : 31-12-"+yrF]]);
+  blank(30);
+  g(24,[[6,"pr","عدد الصفحات المرفقة : "+(pgs<10?"0":"")+pgs]]);
+  var ent=String(ENTETE2||""),cm=/ب([^\s]+)\s*$/.exec(ent),city=cm?cm[1]:"....................";
+  g(24,[E_(1),E_(7),[3,"pc",city+" في :"],E_(1)]);
+  g(24,[E_(1),E_(7),[3,"pc","المديـــــر"],E_(1)]);
+  for(i=0;i<unk.length;i++)warns.push("بيان تكميلي : منحة غير مربوطة بمادة : "+unk[i]);
+  if(hTot>capH)scale=Math.max(40,Math.floor(capH/hTot*100));
+  return {rtl:true,name:"بيان تكميلي",w:w,rows:rows,page:prof,footer:false,printRow:0,banded:true,plan:{scale:scale,breaks:[]},scale:scale,eff:Math.round(RP_FONT_SIZE*scale)/100,pages:1,bands:1,agents:0,warns:warns,checked:0,bad:0};
 }
 /* calibration sheet: ruler + frame to check that the paper, margins and 132 columns print as expected */
 function rpCalibSheet(prof) {
@@ -3021,7 +3042,7 @@ function rpBuildSheetsAt(prof) {
   var rCur=hasCur?rendSheet(currData.rows,T("Rendement")+" 2-5",annualPeriod(currentYear,false),true):null;
   var rPrev=hasPrev?rendSheet(prevData.rows,T("Rendement")+" 6",annualPeriod(previousYear,true),true):null;
   var rTres=rendSheet(srcRows,T("Rendement")+" \u0627\u0644\u062e\u0632\u064a\u0646\u0629",periodTxt,false);
-  var bSheet=null;try{bSheet=rpSuppSheet(prof,d);}catch(eSup){bSheet=null;}
+  var bSheet=null;try{bSheet=rpSuppSheet(prof,d,[jSheet,rTres,s2,s3,s4,s5,rCur,s6,rPrev,rcSheet]);}catch(eSup){bSheet=null;}
   var sheets=[jSheet,rTres,s2,s3,s4,s5,rCur,s6,rPrev,rcSheet,bSheet].filter(function(x){return !!x;}),infoT=[],warnT=[],si2,wi;
   for(si2=0;si2<sheets.length;si2++){
     infoT.push(esc(sheets[si2].name)+": "+sheets[si2].pages+" page(s), echelle "+sheets[si2].scale+"% (texte imprime ~"+sheets[si2].eff+" pt)");
@@ -3378,20 +3399,20 @@ function rpPrintSignoffHtml() {
     '</div>';
 }
 function sheetsToHtml(sheets, prof) {
-  var o=['<!DOCTYPE html><html'+(LANG==="ar"?' dir="rtl"':'')+'><head><meta charset="utf-8"><title>Rappel d’echelon</title><style>@page{'+(prof?prof.css:"size:A3 landscape;margin:8mm")+'}body{font-family:Arial,sans-serif;margin:0}.bar{padding:8px 12px;background:#dfe6f0;font-size:13px}table{border-collapse:collapse;table-layout:fixed}td{font-size:8pt;padding:2px 3px;white-space:normal;overflow:visible;overflow-wrap:break-word;word-wrap:break-word;border:1px solid #000;vertical-align:middle}td.nb,td.s_pad{border:0}.s_h{background:#dce6f1;font-weight:bold;text-align:center;white-space:normal}.s_bf,.s_bn,.s_b{background:#eef3fa;font-weight:bold}.num{text-align:right}.s_e1{font-size:20pt;font-weight:bold;text-align:center}.s_e2,.s_e4{font-size:13pt;font-weight:bold;text-align:center}.s_e3{font-size:14pt;font-weight:bold;text-align:center}.s_e5,.s_t{font-size:13pt;font-weight:bold;text-align:center}.s_e6{font-size:14pt;font-weight:bold;text-align:left}.s_e7{font-size:15pt;font-weight:bold;text-align:center}.s_cxa{background:#f7f7f2}.pg{page-break-after:always;padding:4px}.signoff{margin:14px 4px 2px;padding:0;font-size:12pt;direction:ltr;text-align:left;border:0}.signoff div{margin:5px 0;text-align:left;border:0}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()" style="font-size:14px;padding:4px 14px">Imprimer</button> &nbsp; Choisissez le format A3 et l’orientation paysage dans la fenetre d’impression (ou &laquo; Enregistrer en PDF &raquo;).</div>'];
+  var o=['<!DOCTYPE html><html'+(LANG==="ar"?' dir="rtl"':'')+'><head><meta charset="utf-8"><title>Rappel d’echelon</title><style>@page{'+(prof?prof.css:"size:A3 landscape;margin:8mm")+'}body{font-family:Arial,sans-serif;margin:0}.bar{padding:8px 12px;background:#dfe6f0;font-size:13px}table{border-collapse:collapse;table-layout:fixed}td{font-size:8pt;padding:2px 3px;white-space:normal;overflow:visible;overflow-wrap:break-word;word-wrap:break-word;border:1px solid #000;vertical-align:middle}td.nb,td.s_pad{border:0}.s_h{background:#dce6f1;font-weight:bold;text-align:center;white-space:normal}.s_bf,.s_bn,.s_b{background:#eef3fa;font-weight:bold}.num{text-align:right}.s_e1{font-size:20pt;font-weight:bold;text-align:center}.s_e2,.s_e4{font-size:13pt;font-weight:bold;text-align:center}.s_e3{font-size:14pt;font-weight:bold;text-align:center}.s_e5,.s_t{font-size:13pt;font-weight:bold;text-align:center}.s_e6{font-size:14pt;font-weight:bold;text-align:left}.s_e7{font-size:15pt;font-weight:bold;text-align:center}.s_cxa{background:#f7f7f2}td.s_kh{font-weight:bold;text-align:center}td.s_kc{text-align:center}td.s_kn{font-weight:bold;text-align:center}td.s_pr{font-weight:bold;text-align:right;border:0}td.s_pc{font-weight:bold;text-align:center;border:0}.pg{page-break-after:always;padding:4px}.signoff{margin:14px 4px 2px;padding:0;font-size:12pt;direction:ltr;text-align:left;border:0}.signoff div{margin:5px 0;text-align:left;border:0}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()" style="font-size:14px;padding:4px 14px">Imprimer</button> &nbsp; Choisissez le format A3 et l’orientation paysage dans la fenetre d’impression (ou &laquo; Enregistrer en PDF &raquo;).</div>'];
   var si,pi,ri,ci;
   function trHtml(row,isHead){
     var h=['<tr'+(row.h?' style="height:'+row.h+'pt"':'')+'>'],k=0,col=1,cell,st,sp,cls,txt,nb;
     while(k<row.length){
-      cell=row[k];st=cell.s||"";sp=1;nb=/^(e[1-7]|t)$/.test(st);
+      cell=row[k];st=cell.s||"";sp=1;nb=/^(e[1-7]|t|pr|pc)$/.test(st);
       if(cell.ix&&cell.ix>col&&st!=="e3"){h.push('<td class="nb" colspan="'+(cell.ix-col)+'"></td>');col=cell.ix;}
       if((/^e[1247]$/.test(st)||(st==="e3"&&!cell.ix))&&cell.t!=="E"){while(row[k+sp]&&row[k+sp].t==="E"&&row[k+sp].s===st)sp++;}
       else if(st==="e3"&&cell.ix){sp=cell.ix;}
-      if(cell.m)sp=cell.m+1;
+      var adv=0;if(cell.m){sp=cell.m+1;adv=1;}   /* fusion explicite : les cellules suivantes ne sont pas des remplissages */
       cls="s_"+(st||"cx")+((cell.t==="N"||cell.t==="I")?" num":"")+(nb?" nb":"");
       if(cell.t==="E")txt="";else if(cell.t==="N")txt=esc(fmtNum(parseFloat(cell.v)));else if(cell.t==="I")txt=esc(cell.v);else txt=esc(cell.v);
       h.push('<td class="'+cls+'"'+(sp>1?' colspan="'+sp+'"':'')+' dir="auto" style="font-size:'+RP_FONT_SIZE+'pt">'+txt+'</td>');
-      col+=sp;k+=sp;
+      col+=sp;k+=(adv?1:sp);
     }
     h.push('</tr>');return h.join("");
   }
