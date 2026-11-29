@@ -2536,6 +2536,74 @@ function rpBandSheet(spec, prof) {
   return { rtl: true, name: spec.name, w: widths, rows: rows, page: prof, footer: true, printRow: 0, banded: true, plan: { scale: scale, breaks: breaks }, scale: scale, eff: Math.round(font * scale) / 100,
            pages: pages.length, matPages: (function(){var c=[],z,y,m;for(z=0;z<pages.length;z++){m=[];for(y=0;y<pages[z].length;y++)m.push(pages[z][y].mat);c.push(m);}return c;})(), counts: (function(){var c=[],z;for(z=0;z<pages.length;z++)c.push(pages[z].length);return c;})(), forced: !!fc, bands: nb, agents: G, warns: warns, checked: checked, bad: bad, perBand: per };
 }
+/* ---------- "بيان تكميلي" : montants du rappel ranges par article budgetaire (etape qui precede l import dans les cartes d engagement) ---------- */
+function rpSuppSheet(prof,d){
+  var cfgSave=engCfg,cfg=null,f,i,j,k,rub,kind,key,art,sel,tot,by={},ord=[],unk=[],cot=0,rows=[],r,nC=12,cw,w=[],cap=prof.W*RP_SAFE_W,hdr="",per={d1:"",d2:""},yr="",a,sorted,blk,q,t,m,ch,warns=[];
+  try{f=engFileFind("config_engagements.json");if(f)cfg=projReadFile(f);}catch(e0){cfg=null;}
+  if(!cfg||!cfg.articles||!cfg.articles.length)cfg=engDefaultCfg();
+  if(!cfg.rubriques)cfg.rubriques={};
+  engCfg=cfg;
+  try{
+    for(j=0;j<d.rubs.length;j++){
+      kind=d.rubKinds[j];if(kind==="ret")continue;
+      tot=0;for(i=0;i<d.empTotals.length;i++)tot+=Number(d.empTotals[i].tot[j])||0;
+      tot=r2(tot);if(Math.abs(tot)<0.005)continue;
+      rub=d.rubs[j];key=lc(String(rub.code||rub.lib));
+      if(kind==="af")sel="1.5.1";
+      else if(cfg.rubriques.hasOwnProperty(key))sel=cfg.rubriques[key];
+      else sel=engGuessArticle({lib:rub.lib,code:rub.code},kind,rub.arab?rub.arab:rubArabic(rub.code,rub.lib,false));
+      if(rub.cotisable&&kind!=="af")cot=r2(cot+tot);
+      if(sel==="-")continue;
+      if(!sel){unk.push((rub.arab?rub.arab:(rub.lib||rub.code))+" : "+fmtNum(tot));continue;}
+      if(!by.hasOwnProperty("k"+sel)){by["k"+sel]=0;ord.push(sel);}
+      by["k"+sel]=r2(by["k"+sel]+tot);
+    }
+    /* cotisations patronales : base = gains cotisables (taux du libelle des articles 1.5.2 / 1.5.3 / 1.5.4) */
+    var pc=[["1.5.2",0.2375],["1.5.3",0.01],["1.5.4",0.0025]];
+    for(q=0;q<pc.length;q++){if(by.hasOwnProperty("k"+pc[q][0])){delete by["k"+pc[q][0]];ord.splice(ord.indexOf(pc[q][0]),1);}}
+    if(cot>0)for(q=0;q<pc.length;q++){by["k"+pc[q][0]]=r2(cot*pc[q][1]);ord.push(pc[q][0]);}
+    sorted=ord.slice(0).sort(function(x,y){var a1=x.split("."),b1=y.split(".");return (a1[0]-b1[0])||(a1[1]-b1[1])||(a1[2]-b1[2]);});
+    blk=[];
+    for(i=0;i<sorted.length;i++){a=engArt(sorted[i]);ch=sorted[i].split(".");blk.push({t:ch[0],b:ch[1],m:ch[2],mt:a?a.mt:"",v:by["k"+sorted[i]]});}
+  }finally{engCfg=cfgSave;}
+  try{per=engPeriod();}catch(e1){}
+  yr=per.d2?per.d2.substring(0,4):"";
+  cw=Math.floor(cap/nC);for(i=0;i<nC;i++)w.push(cw);
+  function row(h,cells){cells.h=h;rows.push(cells);}
+  function span(n,txt,st,start){var c=[X("S",txt,st,n-1,start)],z;return c;}
+  row(28,[X("S",RP_E1,"e1",nC-1)]);
+  row(28,[X("S",RP_E2,"e1",nC-1)]);
+  row(24,[X("S",ENTETE1,"e2",5)]);
+  row(24,[X("S",ENTETE2,"e2",5)]);
+  row(10,[]);
+  var ttl=trim($("rpTitle")?$("rpTitle").value:"");
+  row(30,[X("S","\u0628\u064a\u0627\u0646 \u0645\u062e\u0644\u0641\u0627\u062a \u0627\u0644\u062a\u0631\u0642\u064a\u0629 \u0641\u064a \u0627\u0644\u062f\u0631\u062c\u0627\u062a"+(ttl?" - "+ttl:""),"e1",nC-1)]);
+  row(24,[X("S","\u0645\u064a\u0632\u0627\u0646\u064a\u0640\u0640\u0640\u0629 \u0627\u0644\u062a\u0633\u064a\u064a\u0640\u0640\u0640\u0631"+(yr?" "+yr:""),"e2",nC-1)]);
+  row(22,[X("S","\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0644\u0645\u062e\u062a\u0644\u0641 \u0627\u0644\u0623\u0628\u0648\u0627\u0628 \u0627\u0644\u0645\u0639\u062a\u0645\u062f\u0629"+(per.d1?" : "+per.d1+" - "+per.d2:""),"b",nC-1)]);
+  var total=0,qq,zz,part,cell3;
+  for(i=0;i<blk.length;i+=4){
+    part=blk.slice(i,i+4);
+    r=[];for(qq=0;qq<4;qq++)r.push(X("S","\u0627\u0644\u0639\u0646\u0648\u0627\u0646","h"),X("S","\u0627\u0644\u0628\u0627\u0628","h"),X("S","\u0627\u0644\u0645\u0627\u062f\u0629","h"));
+    row(24,r);
+    r=[];for(qq=0;qq<4;qq++){
+      if(qq<part.length)r.push(X("S",part[qq].t,"cx"),X("S",part[qq].b,"cx"),X("S",part[qq].m,"cx"));
+      else r.push(X("S","","cx"),X("S","","cx"),X("S","","cx"));
+    }
+    row(24,r);
+    r=[];for(qq=0;qq<4;qq++){
+      if(qq<part.length){r.push(X("N",""+part[qq].v,"bn",2),X("E","","bn"),X("E","","bn"));if(part[qq].t==="1")total=r2(total+part[qq].v);}
+      else r.push(X("S","","cx",2),X("E","","cx"),X("E","","cx"));
+    }
+    row(26,r);
+  }
+  if(!blk.length)row(24,[X("S","\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u0627\u0644\u063a \u0645\u0635\u0646\u0651\u0641\u0629","b",nC-1)]);
+  row(26,[X("S","\u0627\u0644\u0645\u062c\u0645\u0648\u0639 (\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0623\u0648\u0644)","b",8),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("N",""+total,"bn",2),X("E","","bn"),X("E","","bn")]);
+  row(14,[]);
+  row(24,[X("S","\u0627\u0644\u0622\u0645\u0640\u0631 \u0628\u0627\u0644\u0635\u0640\u0631\u0641","b",5),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("S","\u062a\u0623\u0634\u064a\u0631\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628 \u0627\u0644\u0645\u0627\u0644\u064a","b",5),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b"),X("E","","b")]);
+  row(60,[X("S","","cx",5),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("S","","cx",5),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx"),X("E","","cx")]);
+  for(i=0;i<unk.length;i++)warns.push("\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a : \u0645\u0646\u062d\u0629 \u063a\u064a\u0631 \u0645\u0631\u0628\u0648\u0637\u0629 \u0628\u0645\u0627\u062f\u0629 : "+unk[i]);
+  return {rtl:true,name:"\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a",w:w,rows:rows,page:prof,footer:false,printRow:0,banded:true,plan:{scale:100,breaks:[]},scale:100,eff:RP_FONT_SIZE,pages:1,bands:1,agents:0,warns:warns,checked:0,bad:0};
+}
 /* calibration sheet: ruler + frame to check that the paper, margins and 132 columns print as expected */
 function rpCalibSheet(prof) {
   var cw = 72, nCol = Math.floor(prof.W * RP_SAFE_W / cw), nRow = Math.floor(prof.H * RP_SAFE_H / cw) - 2, w = [], rows = [], r, i, j, txt;
@@ -2953,7 +3021,8 @@ function rpBuildSheetsAt(prof) {
   var rCur=hasCur?rendSheet(currData.rows,T("Rendement")+" 2-5",annualPeriod(currentYear,false),true):null;
   var rPrev=hasPrev?rendSheet(prevData.rows,T("Rendement")+" 6",annualPeriod(previousYear,true),true):null;
   var rTres=rendSheet(srcRows,T("Rendement")+" \u0627\u0644\u062e\u0632\u064a\u0646\u0629",periodTxt,false);
-  var sheets=[jSheet,rTres,s2,s3,s4,s5,rCur,s6,rPrev,rcSheet].filter(function(x){return !!x;}),infoT=[],warnT=[],si2,wi;
+  var bSheet=null;try{bSheet=rpSuppSheet(prof,d);}catch(eSup){bSheet=null;}
+  var sheets=[jSheet,rTres,s2,s3,s4,s5,rCur,s6,rPrev,rcSheet,bSheet].filter(function(x){return !!x;}),infoT=[],warnT=[],si2,wi;
   for(si2=0;si2<sheets.length;si2++){
     infoT.push(esc(sheets[si2].name)+": "+sheets[si2].pages+" page(s), echelle "+sheets[si2].scale+"% (texte imprime ~"+sheets[si2].eff+" pt)");
     for(wi=0;wi<sheets[si2].warns.length;wi++)warnT.push(sheets[si2].warns[wi]);
