@@ -1698,7 +1698,7 @@ function doRappel() {
     baseVals[empKey]=baseMap;
     for(var seenKey in baseMap)if(baseMap.hasOwnProperty(seenKey))seen[seenKey]=true;
   }
-  if(!hasReference){rpFail("Aucun bulletin archive exploitable pour les agents selectionnes : impossible de definir le salaire reel de reference.");return;}
+  /* Les bulletins ne sont plus une condition de calcul : les periodes sans archive sont reconstruites par les grilles. */
   rpStage="lecture du catalogue des rubriques";
   /* Only rubriques actually used by the corps of the selected agents are kept. */
   rpStage="lecture des rubriques propres au corps";
@@ -1782,7 +1782,9 @@ function doRappel() {
     var code=rv(meta.rows[i][0]),key0="k"+lc(code),lib=rv(meta.rows[i][1])||code,ty=parseFloat(rv(meta.rows[i][2]));
     var lr=leadRank({code:code,lib:lib});
     var nkc=nkRule(code),ruleHit=ruleByKey[nkc]||ruleByKey[nkRule(lib)]||null;
-    known[key0]=true;if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit)||isAlwaysOut(code,lib))continue;
+    known[key0]=true;
+    var metaCalc={mode:rv(meta.rows[i][4]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8])};
+    if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
     var it={key:key0,code:code,lib:lib,mode:rv(meta.rows[i][4]),automatic:rv(meta.rows[i][5]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8]),imposable:(rv(meta.rows[i][9])==="Oui"),cotisable:(rv(meta.rows[i][10])==="Oui"),arab:(meta.rows[i].length>11?trim(rv(meta.rows[i][11])):"")};
     it.calculated=isCalculatedRubrique(it);
     if(ruleHit){
@@ -1968,6 +1970,7 @@ function doRappel() {
   /* ---- bulletins de reference multi-bases : un bulletin ne sert que pour les
      periodes de SA propre grille (un bulletin 2022 ne corrige pas une periode 2023) ---- */
   function rpReadBaseVals(aid,dbi){
+    if(aid===null||aid===undefined||dbi===null||dbi===undefined||dbi<0)return {};
     var ck=dbi+":"+aid;if(baseValCache[ck])return baseValCache[ck];
     var m={};
     try{
@@ -2001,16 +2004,7 @@ function doRappel() {
     var serEnd=pEnd.getFullYear()*12+pEnd.getMonth()+1,best=null,q2;
     for(q2=0;q2<list.length;q2++){var c=list[q2];if(c.gk!==gk||c.serial>serEnd)continue;if(!best||c.serial>best.serial)best=c;}
     if(best)return best;
-    for(q2=0;q2<list.length;q2++){var c2=list[q2];if(c2.serial>serEnd)continue;if(!best||c2.serial>best.serial)best=c2;}
-    if(best){warnOnce(mat+": aucun bulletin de la grille "+gk+" avant "+dateFmt(pEnd)+"; bulletin "+best.period+" utilise a la place.");return best;}
-    for(q2=0;q2<list.length;q2++){var c3=list[q2];if(c3.gk!==gk)continue;if(!best||c3.serial<best.serial)best=c3;}
-    if(best){warnOnce(mat+": aucun bulletin avant "+dateFmt(pEnd)+" pour la grille "+gk+"; bulletin posterieur "+best.period+" utilise.");return best;}
-    /* Gap only: when the requested grid has no bulletin at all, use the nearest available
-       bulletin as the reference instead of dropping this whole period. */
-    var nearest=null,dist=Infinity;
-    for(q2=0;q2<list.length;q2++){var c4=list[q2],delta=Math.abs(c4.serial-serEnd);if(delta<dist){dist=delta;nearest=c4;}}
-    if(nearest)warnOnce(mat+": aucun bulletin pour la grille "+gk+" autour de "+dateFmt(pEnd)+"; bulletin le plus proche "+nearest.period+" utilise pour cette periode.");
-    return nearest;
+    return null;
   }
   /* ---- Etape 1 (rapide) : UNE requete groupee lit, pour tous les agents, le salaire de base et l IEP de chaque mois archive.
      Elle suffit a retrouver la categorie et l echelon de chaque mois ; les bulletins complets ne sont lus qu aux changements. ---- */
@@ -2097,15 +2091,20 @@ function doRappel() {
     monoCache[mk]=out;return out;
   }
   function leadOf(e,gk,key,oe,ne,mEnd){
-    var G=GRIDS[gk],ref=rpChooseRef(e.mat,gk,mEnd);
-    if(!ref){warnOnce(e.mat+" "+e.name+": aucun bulletin de reference pour la grille "+gk+" (avant "+dateFmt(mEnd)+"); mois ignore.");return null;}
-    var tl=leadTL["k"+lc(e.mat)],t=tl?tl[ref.serial]:null,sbV=0,iepV=0,q,lr0,baseP;
-    if(t&&t.dbi===ref.dbi){sbV=t.sb;iepV=t.iep;}
-    else{
+    var G=GRIDS[gk],ref=rpChooseRef(e.mat,gk,mEnd),synthetic=!ref;
+    if(!ref)ref={serial:mEnd.getFullYear()*12+mEnd.getMonth()+1,gk:gk,period:"Grille "+gk+" (systeme indiciaire)",aid:null,dbi:-1};
+    var tl=leadTL["k"+lc(e.mat)],t=tl?tl[ref.serial]:null,sbV=0,iepV=0,q,lr0,baseP,cl;
+    if(!synthetic&&t&&t.dbi===ref.dbi){sbV=t.sb;iepV=t.iep;}
+    else if(!synthetic){
       baseP=rpReadBaseVals(ref.aid,ref.dbi);fullReads++;
       for(q=0;q<rubs.length;q++){lr0=leadRank(rubs[q]);if(lr0===0&&!sbV)sbV=baseP[rubs[q].key]||0;if(lr0===1&&!iepV)iepV=baseP[rubs[q].key]||0;}
     }
-    var cl=classify(sbV,iepV,ref.gk||gk,key,oe),catP=cl.cat,echP=cl.ech,catFound=cl.catFound,mo=monoFor(e,key,oe)[ref.serial];
+    if(synthetic){
+      var idxCurrent=rpIdx(G,key,oe);
+      if(!idxCurrent){warnOnce(e.mat+": indice absent pour "+gk+", categorie "+key+", echelon "+oe+".");return null;}
+      sbV=idxCurrent.min*PTV;iepV=idxCurrent.pts*PTV;cl={cat:key,ech:oe,catFound:true,echFound:true};
+    }else cl=classify(sbV,iepV,ref.gk||gk,key,oe);
+    var catP=cl.cat,echP=cl.ech,catFound=cl.catFound,mo=synthetic?null:monoFor(e,key,oe)[ref.serial];
     if(!catFound)warnOnce(e.mat+" "+e.name+": le salaire de base du bulletin "+ref.period+" ("+r2(sbV)+") ne correspond a aucune categorie de la grille "+(ref.gk||gk)+"; categorie actuelle "+key+" utilisee.");
     /* la categorie change au 1er janvier : toute l annee civile du mois calcule prend la categorie la plus haute constatee sur les bulletins de CETTE annee
        (un bulletin de janvier encore a l ancienne categorie ou aux valeurs de l ancienne grille n est donc pas une periode a part) */
@@ -2127,7 +2126,7 @@ function doRappel() {
   }
   /* ---- Etape 2 : montants du bloc (le bulletin complet de reference n est lu qu ici). Montants par 30 jours conserves : le rappel = difference x jours / 30. ---- */
   function fullCalc(ld,e,contPayKey,contAmount){
-    var baseP=rpReadBaseVals(ld.ref.aid,ld.ref.dbi),q,oldIdx=ld.oldIdx,newIdx=ld.newIdx,sbV=ld.sbV,iepV=ld.iepV;fullReads++;
+    var baseP=rpReadBaseVals(ld.ref.aid,ld.ref.dbi),q,oldIdx=ld.oldIdx,newIdx=ld.newIdx,sbV=ld.sbV,iepV=ld.iepV;if(ld.ref.aid!==null)fullReads++;
     var baseMin=(ld.catFound&&Math.abs(sbV-oldIdx.min*PTV)<=PTV)?r2(sbV):r2(oldIdx.min*PTV);
     var iepOld=(iepV>0&&Math.abs(iepV-oldIdx.pts*PTV)<=PTV)?r2(iepV):r2(oldIdx.pts*PTV),iepNew=r2(newIdx.pts*PTV);
     var oldTot=r2(baseMin+iepOld),newTot=r2(baseMin+iepNew),oldSalary=[],newSalary=[],unit=[],rateArr=[];
@@ -2203,7 +2202,10 @@ function doRappel() {
     flushTot=tot;
     if(!key||!GRIDS["2007"][key]){warns.push(e.mat+" "+e.name+": categorie absente des grilles historiques ("+key+").");return;}
     if(ne===oe){warns.push(e.mat+" "+e.name+": echelon inchange, ignore.");return;}
-    if(!baseMeta&&!candByMat["k"+lc(e.mat)]){warns.push(e.mat+" "+e.name+": aucun bulletin de reference trouve (toutes bases confondues); rappel non calcule.");return;}
+    if(!baseMeta){
+      baseMeta={serial:e.endN,period:"Grilles indiciaires / systeme compensatoire",aid:null,dbi:-1};
+      warnOnce(e.mat+" "+e.name+": aucun bulletin de reference; calcul par grilles indiciaires et regles compensatoires. Les rubriques forfaitaires sans montant statutaire parametre restent a zero.");
+    }
     /* I.Cont (indemnite de contagieux): fixed allowance, never indexed by the
        echelon ratio (old = new, recall = 0). The applicable category is read
        from THIS employee's own reference bulletin: only the contagieux rubric
