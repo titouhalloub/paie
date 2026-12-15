@@ -2004,8 +2004,13 @@ function doRappel() {
     for(q2=0;q2<list.length;q2++){var c2=list[q2];if(c2.serial>serEnd)continue;if(!best||c2.serial>best.serial)best=c2;}
     if(best){warnOnce(mat+": aucun bulletin de la grille "+gk+" avant "+dateFmt(pEnd)+"; bulletin "+best.period+" utilise a la place.");return best;}
     for(q2=0;q2<list.length;q2++){var c3=list[q2];if(c3.gk!==gk)continue;if(!best||c3.serial<best.serial)best=c3;}
-    if(best)warnOnce(mat+": aucun bulletin avant "+dateFmt(pEnd)+" pour la grille "+gk+"; bulletin posterieur "+best.period+" utilise.");
-    return best;
+    if(best){warnOnce(mat+": aucun bulletin avant "+dateFmt(pEnd)+" pour la grille "+gk+"; bulletin posterieur "+best.period+" utilise.");return best;}
+    /* Gap only: when the requested grid has no bulletin at all, use the nearest available
+       bulletin as the reference instead of dropping this whole period. */
+    var nearest=null,dist=Infinity;
+    for(q2=0;q2<list.length;q2++){var c4=list[q2],delta=Math.abs(c4.serial-serEnd);if(delta<dist){dist=delta;nearest=c4;}}
+    if(nearest)warnOnce(mat+": aucun bulletin pour la grille "+gk+" autour de "+dateFmt(pEnd)+"; bulletin le plus proche "+nearest.period+" utilise pour cette periode.");
+    return nearest;
   }
   /* ---- Etape 1 (rapide) : UNE requete groupee lit, pour tous les agents, le salaire de base et l IEP de chaque mois archive.
      Elle suffit a retrouver la categorie et l echelon de chaque mois ; les bulletins complets ne sont lus qu aux changements. ---- */
