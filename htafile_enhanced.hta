@@ -1787,7 +1787,7 @@ function doRappel() {
     var nkc=nkRule(code),ruleHit=ruleByKey[nkc]||ruleByKey[nkRule(lib)]||null;
     known[key0]=true;
     var metaCalc={mode:rv(meta.rows[i][4]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8])};
-    if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
+    if(excl[key0]||(!corpRubSet[key0]&&!modelRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
     var it={key:key0,code:code,lib:lib,mode:rv(meta.rows[i][4]),automatic:rv(meta.rows[i][5]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8]),imposable:(rv(meta.rows[i][9])==="Oui"),cotisable:(rv(meta.rows[i][10])==="Oui"),arab:(meta.rows[i].length>11?trim(rv(meta.rows[i][11])):"")};
     it.calculated=isCalculatedRubrique(it);
     if(ruleHit){
