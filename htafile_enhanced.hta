@@ -2157,7 +2157,7 @@ function doRappel() {
       else if(rubs[q].sup&&rubs[q].sup["k"+e.corpsCode]&&(rubs[q].sup["k"+e.corpsCode]==="all"||ld.regNew)){oldAmount=0;newAmount=0;}
       else if(rubs[q].calculated){
         var pct=null,decl=parseFloat(String(rubs[q].taux||"").replace("%","").replace(",","."));
-        var baseExpr=nrm(rubs[q].base||"");
+        var baseExpr=nrm(rubs[q].base||""),oldFromActual=false;
         /* Sans bulletin du mois, un montant du Modele_Detail ne doit jamais etre pris pour une assiette/taux.
            Pour les rubriques explicitement assises sur SBASE+IEP, le taux statutaire du catalogue fait foi. */
         if(ld.synthetic&&isFinite(decl)&&decl>0&&decl<=100&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0){
@@ -2168,12 +2168,13 @@ function doRappel() {
         }else{
           /* Avec un bulletin du mois exact : taux observe sur le bulletin, valide par le taux catalogue si proche. */
           var payTot=(sbV>0&&iepV>=0)?r2(sbV+iepV):oldTot;if(!(payTot>0))payTot=oldTot;
+          oldFromActual=Math.abs(payTot-oldTot)<=1;
           pct=(payTot>0)?(actual/payTot):0;
           var pr=Math.round(pct*100);
           if(pr>0&&Math.abs(pct*100-pr)<0.02)pct=pr/100;
           if(actual!==0&&isFinite(decl)&&decl>0&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0&&Math.abs(pct*100-decl)<=1.5)pct=decl/100;
         }
-        oldAmount=r2(pct*oldTot);newAmount=r2(pct*newTot);
+        oldAmount=(!ld.synthetic&&oldFromActual)?r2(actual):r2(pct*oldTot);newAmount=r2(pct*newTot);
       } else {oldAmount=r2(actual);newAmount=oldAmount;}
       oldSalary.push(oldAmount);newSalary.push(newAmount);unit.push(newAmount-oldAmount);rateArr.push(null);
       if(q!==irgIdx&&lr<0&&!isContagieuxRubrique(rubs[q])){
