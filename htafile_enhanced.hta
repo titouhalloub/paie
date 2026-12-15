@@ -2004,9 +2004,11 @@ function doRappel() {
   function rpChooseRef(mat,gk,pEnd){
     var list=candByMat["k"+lc(mat)];
     if(!list||!list.length)return null;
-    var serEnd=pEnd.getFullYear()*12+pEnd.getMonth()+1,best=null,q2;
-    for(q2=0;q2<list.length;q2++){var c=list[q2];if(c.gk!==gk||c.serial>serEnd)continue;if(!best||c.serial>best.serial)best=c;}
-    if(best)return best;
+    var serEnd=pEnd.getFullYear()*12+pEnd.getMonth()+1,q2;
+    /* A reference is valid only for the exact month and the exact grid.
+       Never substitute the nearest earlier payslip for a missing month:
+       that month must be reconstructed from the statutory grid and rules. */
+    for(q2=0;q2<list.length;q2++){var c=list[q2];if(c.gk===gk&&c.serial===serEnd)return c;}
     return null;
   }
   /* ---- Etape 1 (rapide) : UNE requete groupee lit, pour tous les agents, le salaire de base et l IEP de chaque mois archive.
@@ -2135,7 +2137,7 @@ function doRappel() {
     var oldTot=r2(baseMin+iepOld),newTot=r2(baseMin+iepNew),oldSalary=[],newSalary=[],unit=[],rateArr=[];
     function setRate(q0,pctFrac){var fr=Math.round(pctFrac*1e6)/1e6;if(fr>0&&r2(fr*oldTot)===oldSalary[q0]&&r2(fr*newTot)===newSalary[q0]&&(oldSalary[q0]!==0||newSalary[q0]!==0))rateArr[q0]=fr;}
     for(q=0;q<rubs.length;q++){
-      var modelP=ld.synthetic?(modelValsByMat["k"+lc(e.mat)]||{}):{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:(modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
+      var modelP=ld.synthetic?(modelValsByMat["k"+lc(e.mat)]||{}):{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:((!ld.synthetic||!rubs[q].calculated)&&modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
       var pct=null;
       if(q===irgIdx){oldAmount=0;newAmount=0;}
       else if(isContagieuxRubrique(rubs[q])){var fixedAmount=(rubs[q].key===contPayKey)?contAmount:0;oldAmount=r2(fixedAmount);newAmount=oldAmount;}
@@ -2154,15 +2156,24 @@ function doRappel() {
       }
       else if(rubs[q].sup&&rubs[q].sup["k"+e.corpsCode]&&(rubs[q].sup["k"+e.corpsCode]==="all"||ld.regNew)){oldAmount=0;newAmount=0;}
       else if(rubs[q].calculated){
-        /* taux de CETTE periode = montant du bulletin / (base + IEP) ; un taux entier (25, 30, 50 %...) est restitue exactement */
-        /* le taux se calcule sur le salaire PORTE PAR LE BULLETIN (base + IEP de ce bulletin), pas sur l echelon theorique : le bulletin peut dater d un echelon anterieur */
-        var payTot=(sbV>0&&iepV>=0)?r2(sbV+iepV):oldTot;if(!(payTot>0))payTot=oldTot;
-        var pct=(payTot>0)?(actual/payTot):0,pr=Math.round(pct*100);
-        if(pr>0&&Math.abs(pct*100-pr)<0.02)pct=pr/100;
-        /* taux declare dans le catalogue des rubriques (Rubrique.Nombre_Taux, base SBASE+IEP) : il fait foi si le bulletin en est proche (arrondis, bulletin d un autre echelon) */
-        var decl=parseFloat(String(rubs[q].taux||"").replace("%","").replace(",","."));
-        if(actual!==0&&isFinite(decl)&&decl>0&&/sbase/i.test(String(rubs[q].base||""))&&Math.abs(pct*100-decl)<=1.5)pct=decl/100;
-        oldAmount=(Math.abs(payTot-oldTot)<=1)?r2(actual):r2(pct*oldTot);newAmount=r2(pct*newTot);
+        var pct=null,decl=parseFloat(String(rubs[q].taux||"").replace("%","").replace(",","."));
+        var baseExpr=nrm(rubs[q].base||"");
+        /* Sans bulletin du mois, un montant du Modele_Detail ne doit jamais etre pris pour une assiette/taux.
+           Pour les rubriques explicitement assises sur SBASE+IEP, le taux statutaire du catalogue fait foi. */
+        if(ld.synthetic&&isFinite(decl)&&decl>0&&decl<=100&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0){
+          pct=decl/100;
+        }else if(ld.synthetic){
+          warnOnce(e.mat+" "+e.name+": formule de la rubrique "+rubs[q].code+" ("+rubs[q].lib+") non reconstructible automatiquement depuis Base/Nombre_Taux; verifier sa regle statutaire.");
+          pct=0;
+        }else{
+          /* Avec un bulletin du mois exact : taux observe sur le bulletin, valide par le taux catalogue si proche. */
+          var payTot=(sbV>0&&iepV>=0)?r2(sbV+iepV):oldTot;if(!(payTot>0))payTot=oldTot;
+          pct=(payTot>0)?(actual/payTot):0;
+          var pr=Math.round(pct*100);
+          if(pr>0&&Math.abs(pct*100-pr)<0.02)pct=pr/100;
+          if(actual!==0&&isFinite(decl)&&decl>0&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0&&Math.abs(pct*100-decl)<=1.5)pct=decl/100;
+        }
+        oldAmount=r2(pct*oldTot);newAmount=r2(pct*newTot);
       } else {oldAmount=r2(actual);newAmount=oldAmount;}
       oldSalary.push(oldAmount);newSalary.push(newAmount);unit.push(newAmount-oldAmount);rateArr.push(null);
       if(q!==irgIdx&&lr<0&&!isContagieuxRubrique(rubs[q])){
