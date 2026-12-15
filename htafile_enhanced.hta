@@ -1421,7 +1421,7 @@ function rpLoadEmployees() {
     var where = rpFilterWhere();
     var qFrom = "FROM (((Dossier dos LEFT JOIN Grade g ON g.Code = dos.Code_Grade) LEFT JOIN Corps c ON c.Code = g.Code_Corps) LEFT JOIN Classe cl ON cl.Cle = g.Cle_Classe) LEFT JOIN IEP ie ON ie.Cle = dos.Cle_IEP " +
       "WHERE " + where + " ORDER BY dos.Nom, dos.Prenom, dos.Matricule";
-    var qSel = "SELECT dos.Matricule, dos.Nom, dos.Prenom, cl.Categorie_Classe, cl.Section_Classe, ie.Echelon, ie.IEP, g.Code_Corps, c.Libelle, dos.Nom_Arab, dos.Prenom_Arab, g.Libelle ";
+    var qSel = "SELECT dos.Matricule, dos.Nom, dos.Prenom, cl.Categorie_Classe, cl.Section_Classe, ie.Echelon, ie.IEP, g.Code_Corps, c.Libelle, dos.Nom_Arab, dos.Prenom_Arab, g.Libelle, g.Code ";
     var q;try{q = qr(qSel + ", g.Libelle_Arab " + qFrom);}catch(eGa){q = qr(qSel + qFrom);}
     rpEmployees = [];
     var i,r, html = '<p><b>Choisissez les agents et parametrez chaque rappel individuellement.</b> Les dates de fin sont inclusives jusqu’au mois indique.</p>' +
@@ -1491,7 +1491,7 @@ function rpLoadEmployees() {
     fillSel("rpBaseGlobal", gl);
     for(i=0;i<q.rows.length;i++) {
       r=q.rows[i]; var nameAr=trim(rv(r[9])+" "+rv(r[10])), nameFr=trim(rv(r[1])+" "+rv(r[2]));
-      var emp={mat:rv(r[0]), name:nameAr||nameFr, nameAr:nameAr, nameFr:nameFr, cat:rpCatKey(rv(r[3]),rv(r[4])), sec:rv(r[4]), old:rpEchNum(rv(r[5])), iep:rv(r[6]), corpsCode:rv(r[7]), corpsName:rv(r[8]), grade:trim(rv(r[11])+" "+(r.length>12?rv(r[12]):""))};
+      var emp={mat:rv(r[0]), name:nameAr||nameFr, nameAr:nameAr, nameFr:nameFr, cat:rpCatKey(rv(r[3]),rv(r[4])), sec:rv(r[4]), old:rpEchNum(rv(r[5])), iep:rv(r[6]), corpsCode:rv(r[7]), corpsName:rv(r[8]), grade:trim(rv(r[11])+" "+(r.length>13?rv(r[13]):"")), gradeCode:rv(r[12])};
       emp.gkind=rpGradeKind(emp.grade);emp.id=i; rpEmployees.push(emp);
       html += '<tr id="rpr_'+i+'"><td><input type="checkbox" id="rps_'+i+'" checked onclick="if($(\'rpOnlyChecked\')&&$(\'rpOnlyChecked\').checked)rpFilterList();"></td><td>'+esc(emp.mat)+'</td><td dir="'+(nameAr?'rtl':'auto')+'" lang="'+(nameAr?'ar':'')+'">'+esc(emp.name)+'</td><td>'+esc(emp.cat||rv(r[3]))+'</td><td>'+emp.old+'</td>'+
         '<td><input id="rpn_'+i+'" size="3" value="'+Math.min(12,emp.old+1)+'"></td>'+
@@ -1708,9 +1708,12 @@ function doRappel() {
   var corpRub=qr("SELECT DISTINCT d.Code_Rubrique FROM ((Archive_Detail d INNER JOIN Archive a ON a.Cle_Archive=d.Cle_Archive) INNER JOIN Dossier dos ON dos.Matricule=a.Matricule) INNER JOIN Grade g ON g.Code=dos.Code_Grade WHERE a.Code_Traitement=0 AND g.Code_Corps IN ("+corpsList.join(",")+")");
   var corpRubSet={};
   for(i=0;i<corpRub.rows.length;i++)corpRubSet["k"+lc(rv(corpRub.rows[i][0]))]=true;
-  if(!corpRub.rows.length){rpFail("Aucune rubrique archivee trouvee pour le(s) corps selectionne(s).");return;}
   rpStage="lecture du catalogue des rubriques";
   var meta;try{meta=qr("SELECT Code,Libelle,Code_Type,Ordre,Code_Mode_Calcul,Code_Automatique,Code_Bareme,Base,Nombre_Taux,Imposable,Cotisable,Libelle_Arab FROM Rubrique ORDER BY Ordre");}catch(eAr){meta=qr("SELECT Code,Libelle,Code_Type,Ordre,Code_Mode_Calcul,Code_Automatique,Code_Bareme,Base,Nombre_Taux,Imposable,Cotisable FROM Rubrique ORDER BY Ordre");}
+  /* Montants forfaitaires statutaires : source Modele_Detail du modele rattache au grade ou au corps. */
+  var modelRubSet={},modelValsByMat={},modelRows,modelCode,modelKey,mi0,mr0;
+  function rpModelCode(table,code){var z=null;try{var x=qr("SELECT Code_Modele FROM "+table+" WHERE Code='"+sq(code)+"'");if(x.rows.length&&rv(x.rows[0][0])!==null&&rv(x.rows[0][0])!=="")z=String(rv(x.rows[0][0]));}catch(exM){}return z;}
+  for(i=0;i<selected.length;i++){e=selected[i];modelCode=rpModelCode("Grade",e.gradeCode);if(!modelCode)modelCode=rpModelCode("Corps",e.corpsCode);if(!modelCode)continue;modelKey="k"+lc(e.mat);modelValsByMat[modelKey]={};try{modelRows=qr("SELECT Code_Rubrique,Valeur FROM Modele_Detail WHERE CStr(Code_Modele)='"+sq(modelCode)+"'");for(mi0=0;mi0<modelRows.rows.length;mi0++){mr0=modelRows.rows[mi0];var mrv=rv(mr0[1]),mrc="k"+lc(rv(mr0[0]));if(mrv!==null&&mrv!==undefined&&isFinite(parseFloat(String(mrv)))){modelValsByMat[modelKey][mrc]=parseFloat(String(mrv));modelRubSet[mrc]=true;}}}catch(exMD){warns.push("Modele_Detail indisponible pour le modele "+modelCode+" : "+errText(exMD));}}
   var exclTxt=trim($('rpExcl').value),exclList=exclTxt?exclTxt.split(/[ ,;]+/):[],excl={},forceFixed={},forceCalc={};
   for(i=0;i<exclList.length;i++)excl["k"+lc(exclList[i])]=true;
   var fxTxt=trim($('rpFixed').value),fxList=fxTxt?fxTxt.split(/[ ,;]+/):[],clTxt=trim($('rpCalc').value),clList=clTxt?clTxt.split(/[ ,;]+/):[];
@@ -1784,7 +1787,7 @@ function doRappel() {
     var nkc=nkRule(code),ruleHit=ruleByKey[nkc]||ruleByKey[nkRule(lib)]||null;
     known[key0]=true;
     var metaCalc={mode:rv(meta.rows[i][4]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8])};
-    if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
+    if(excl[key0]||(!corpRubSet[key0]&&!modelRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
     var it={key:key0,code:code,lib:lib,mode:rv(meta.rows[i][4]),automatic:rv(meta.rows[i][5]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8]),imposable:(rv(meta.rows[i][9])==="Oui"),cotisable:(rv(meta.rows[i][10])==="Oui"),arab:(meta.rows[i].length>11?trim(rv(meta.rows[i][11])):"")};
     it.calculated=isCalculatedRubrique(it);
     if(ruleHit){
@@ -2132,7 +2135,7 @@ function doRappel() {
     var oldTot=r2(baseMin+iepOld),newTot=r2(baseMin+iepNew),oldSalary=[],newSalary=[],unit=[],rateArr=[];
     function setRate(q0,pctFrac){var fr=Math.round(pctFrac*1e6)/1e6;if(fr>0&&r2(fr*oldTot)===oldSalary[q0]&&r2(fr*newTot)===newSalary[q0]&&(oldSalary[q0]!==0||newSalary[q0]!==0))rateArr[q0]=fr;}
     for(q=0;q<rubs.length;q++){
-      var actual=baseP[rubs[q].key]||0,oldAmount,newAmount,lr=leadRank(rubs[q]);
+      var modelP=modelValsByMat["k"+lc(e.mat)]||{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:(modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
       var pct=null;
       if(q===irgIdx){oldAmount=0;newAmount=0;}
       else if(isContagieuxRubrique(rubs[q])){var fixedAmount=(rubs[q].key===contPayKey)?contAmount:0;oldAmount=r2(fixedAmount);newAmount=oldAmount;}
@@ -2204,7 +2207,7 @@ function doRappel() {
     if(ne===oe){warns.push(e.mat+" "+e.name+": echelon inchange, ignore.");return;}
     if(!baseMeta){
       baseMeta={serial:e.endN,period:"Grilles indiciaires / systeme compensatoire",aid:null,dbi:-1};
-      warnOnce(e.mat+" "+e.name+": aucun bulletin de reference; calcul par grilles indiciaires et regles compensatoires. Les rubriques forfaitaires sans montant statutaire parametre restent a zero.");
+      warnOnce(e.mat+" "+e.name+": aucun bulletin de reference; calcul par grilles indiciaires, regles compensatoires et montants forfaitaires du modele statutaire.");
     }
     /* I.Cont (indemnite de contagieux): fixed allowance, never indexed by the
        echelon ratio (old = new, recall = 0). The applicable category is read
