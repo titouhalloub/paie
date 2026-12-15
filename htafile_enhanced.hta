@@ -2260,6 +2260,8 @@ function doRappel() {
     if(nature==="RAPPEL"||nature==="TOTAL EMPLOYE")compactRows.push(rows[i]);
   }
   curR={dispCot:dispCot,cotDisp:cotDisp,dispKind:dispKind,nDisp:dispMap.length,empTotals:empTotals,rubKinds:rubKinds,cols:cols,rows:rows,detailRows:rows,compactRows:compactRows,foot:foot,rcols:rcols,recap:recap,rubs:rubs,warns:warns.slice(0),contIdx:contIdx.slice(0),date:"individuelle par agent",until:"individuel par agent"};
+    curR.inputSignature=rpProjectInputSignature();
+    rpAutoSaveEngagementSnapshot();
     rpRenderOut();
   }
   /* calcul par tranches de ~120 ms : la fenetre reste vivante et affiche la progression */
@@ -3267,6 +3269,36 @@ function rpCollectState(no){
     agents:ag
   };
 }
+/* Signature des entrees : toute modification apres calcul rend le snapshot ancien. */
+function rpProjectInputSignature(){
+  var st=rpCollectState("");
+  st.no="";st.date="";st.calcule=false;
+  return JSON.stringify(st);
+}
+/* Sauvegarde uniquement une ventilation calculee avec les entrees actuellement affichees. */
+function rpBuildEngagementSnapshot(st){
+  var sig=rpProjectInputSignature(),snap;
+  if(!curR||curR.inputSignature!==sig){st.calcule=false;st.engagementSnapshot=null;return false;}
+  snap=engSnapCur();
+  snap.titre=trim($("rpTitle").value)||st.titre||"";
+  st.engagementSnapshot={version:1,complete:true,inputSignature:sig,savedAt:new Date().toISOString(),data:snap};
+  st.calcule=true;
+  return true;
+}
+/* Apres la fin effective du calcul, met a jour le fichier du projet deja enregistre. */
+function rpAutoSaveEngagementSnapshot(){
+  var no=trim($("rpProjNo").value)||rpCurrentProject,st;
+  if(!no||!projPathFor(no)||!curR)return;
+  try{
+    st=rpCollectState(no);
+    if(!rpBuildEngagementSnapshot(st))return;
+    projWrite(no,st);
+    rpCurrentProject=no;
+    if($("rpProjMsg"))$("rpProjMsg").innerHTML='<span class="ok">Projet '+esc(no)+' : resultats calcules sauvegardes.</span>';
+  }catch(e){
+    if($("rpProjMsg"))$("rpProjMsg").innerHTML='<span class="err">Calcul termine, mais sauvegarde des resultats impossible : '+esc(errText(e))+'</span>';
+  }
+}
 /* ---- rapprochement par NOM (projets generes a partir des extraits de decisions : pas de matricule) ---- */
 function rpNKey(s){
   s=String(s||"").replace(/[\u0640\u064b-\u0652\u200f\u200e]/g,"").replace(/[\u0623\u0625\u0622\u0671]/g,"\u0627").replace(/\u0649/g,"\u064a").replace(/\u0629/g,"\u0647").replace(/[\/\\\-_.,;:()]/g," ");
@@ -3373,15 +3405,18 @@ function rpOpenProject(no){
   if(r.calc)rpRun();                                        // the project was saved with results on screen: rebuild them
 }
 function rpSaveProject(){
-  var no=trim($("rpProjNo").value),msg=$("rpProjMsg");
+  var no=trim($("rpProjNo").value),msg=$("rpProjMsg"),st,hasResults=false;
   if(!no){alert("Entrez un numero de projet.");return;}
   if(!rpEmployees.length){alert("Chargez d'abord les agents (etape 1) : il n'y a rien a enregistrer.");return;}
   try{
     if(projPathFor(no)&&no!==rpCurrentProject&&!confirm("Le projet "+no+" existe deja. Le remplacer ?"))return;
-    var f=projWrite(no,rpCollectState(no));
+    st=rpCollectState(no);
+    try{hasResults=rpBuildEngagementSnapshot(st);}catch(sx){st.engagementSnapshot=null;st.calcule=false;}
+    var f=projWrite(no,st);
     rpCurrentProject=no;
     rpRefreshProjList(no);
-    msg.innerHTML='<span class="ok">Projet '+esc(no)+' enregistre : '+esc(f)+'</span>';
+    msg.innerHTML='<span class="ok">Projet '+esc(no)+' enregistre : '+esc(f)+'</span>'+
+      (hasResults?' <span class="muted">Resultats sauvegardes avec le projet.</span>':' <span class="muted">Entrees sauvegardees ; aucun resultat actuel et valide a memoriser.</span>');
   }catch(e){msg.innerHTML='<span class="err">Enregistrement impossible : '+esc(errText(e))+'</span>';}
 }
 function rpDeleteProject(){
@@ -4044,28 +4079,55 @@ function engLoadProjSnap(no){
   snap=engSnapCur();snap.titre=trim($("rpTitle").value)||st.titre||"";
   return snap;
 }
+var ENG_DOS_IMPORTING=false;
 function engDosAddProjects(){
   if(!engNeedReg())return;
+  if(ENG_DOS_IMPORTING){engMsg('<span class="muted">Importation deja en cours...</span>');return;}
   var d=engDosCur();
   if(!d){alert("Enregistrez ou choisissez d'abord un dossier d'engagement.");return;}
   if(d.statut==="clos"){alert("Ce dossier est clos.");return;}
-  if(!conn){alert("Chargez d'abord la base principale (.mdb) : chaque projet est recalcule.");return;}
   var type=$("engdSrcType").value;
   if(!ENG_SRC_TYPES[type]||!ENG_SRC_TYPES[type].ok){alert("Ce type de projet n'est pas encore disponible.");return;}
   var list=[],i,el;
   for(i=0;i<engProjAvail.length;i++){el=$("engdP_"+i);if(el&&el.checked)list.push(engProjAvail[i]);}
   if(!list.length){alert("Cochez au moins un projet enregistre.");return;}
-  if(!confirm("Calculer et ajouter "+list.length+" projet(s) au dossier "+d.no+" ?\n(L'onglet Rappel echelon affichera le dernier projet calcule.)"))return;
-  var bak=JSON.stringify(d.sources),ok=[],bad=[],snap,ex,k,src;
-  for(i=0;i<list.length;i++){
-    ex=null;for(k=0;k<d.sources.length;k++)if(d.sources[k].type===type&&d.sources[k].no===list[i].no)ex=d.sources[k];
-    if(ex&&engDosSourceStats(d,ex).n>0){bad.push(list[i].no+" (cartes deja emises : non recalcule)");continue;}
-    try{snap=engLoadProjSnap(list[i].no);engDosRegisterSource(d,type,list[i].no,snap.titre||list[i].titre,snap);ok.push(list[i].no);}
-    catch(e){bad.push(list[i].no+" ("+errText(e)+")");}
+  if(!confirm("Importer النتائج المحفوظة لـ "+list.length+" projet(s) dans le dossier "+d.no+" ?\nAucun recalcul ne sera lance."))return;
+  var ok=[],bad=[],pos=0;
+  ENG_DOS_IMPORTING=true;
+  engMsg('<span class="muted">Importation des resultats sauvegardes : 0 / '+list.length+'...</span>');
+  function nextProject(){
+    if(pos>=list.length){
+      ENG_DOS_IMPORTING=false;
+      engRenderDos();
+      engMsg((ok.length?'<span class="ok">'+ok.length+' projet(s) ajoute(s) : '+esc(ok.join(", "))+'.</span>':'')+
+        (bad.length?' <span class="err">Non ajoutes : '+esc(bad.join(" | "))+'</span>':''));
+      return;
+    }
+    var item=list[pos++],ex=null,k,file,st,rs,snap,check,before;
+    try{
+      for(k=0;k<d.sources.length;k++)if(d.sources[k].type===type&&d.sources[k].no===item.no)ex=d.sources[k];
+      if(ex&&engDosSourceStats(d,ex).n>0)throw new Error("cartes deja emises : source conservee sans remplacement");
+      file=projPathFor(item.no);
+      if(!file)throw new Error("fichier du projet introuvable");
+      st=projReadFile(file);
+      if(!st||st.type!==PROJ_TYPE||!st.agents)throw new Error("fichier de projet invalide");
+      rs=st.engagementSnapshot;
+      if(!rs||Number(rs.version)!==1||rs.complete!==true||!rs.data)
+        throw new Error("aucun resultat sauvegarde. Ouvrez ce projet, calculez-le une seule fois puis enregistrez-le.");
+      if(!rs.inputSignature)throw new Error("signature des entrees absente : resultats non verifies");
+      check=engValidateSnapshot(rs.data);
+      if(!check.ok)throw new Error(check.msg);
+      snap=rs.data;
+      snap.titre=snap.titre||st.titre||item.titre||"";
+      before=JSON.stringify(d.sources);
+      engDosRegisterSource(d,type,item.no,snap.titre,snap);
+      try{engSaveReg();}catch(saveErr){d.sources=JSON.parse(before);throw saveErr;}
+      ok.push(item.no);
+    }catch(e){bad.push(item.no+" ("+errText(e)+")");}
+    engMsg('<span class="muted">Importation des resultats sauvegardes : '+pos+' / '+list.length+'...</span>');
+    setTimeout(nextProject,10);
   }
-  try{engSaveReg();}catch(e2){d.sources=JSON.parse(bak);alert("Enregistrement impossible : "+errText(e2));engRenderDos();return;}
-  engRenderDos();
-  engMsg((ok.length?'<span class="ok">'+ok.length+' projet(s) ajoute(s) : '+esc(ok.join(", "))+'.</span>':'')+(bad.length?' <span class="err">Non ajoutes : '+esc(bad.join(" | "))+'</span>':''));
+  setTimeout(nextProject,10);
 }
 /* ---------- 1. credits ---------- */
 var engCreditArts=[];
