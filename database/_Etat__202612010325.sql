@@ -1,0 +1,87 @@
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (0,0,110,'103','qrRappelTraitement',false),
+	 (1,1,1,'002','qrLtDClasse',false),
+	 (5,1,2,'002','qrLtDIEP',false),
+	 (9,1,3,'001','qrLtSTables',false),
+	 (13,1,4,'001','qrLtSTables',false),
+	 (14,1,4,'002','qrLtDCorps',false),
+	 (17,1,5,'001','qrLtSTables',false),
+	 (18,1,5,'002','qrLtDGrade',false),
+	 (21,1,6,'001','qrLtSTables',false),
+	 (22,1,6,'002','qrLtDPoste_Travail',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (25,1,7,'001','qrLtSTables',false),
+	 (26,1,7,'002','qrLtDPoste_Superieur',false),
+	 (30,1,8,'001','qrLtSTables',false),
+	 (34,1,9,'001','qrLtSTables',false),
+	 (38,0,11,'001','qrLtSTables',false),
+	 (42,0,12,'001','qrLtSTables',false),
+	 (44,1,13,'001','qrLtSTables',false),
+	 (48,1,14,NULL,NULL,false),
+	 (52,0,15,'001','qrLtSTables',false),
+	 (56,1,16,'001','qrLtSTables',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (60,0,17,'001','qrLtSTables',false),
+	 (64,0,21,'001','qrLtSTables',false),
+	 (68,0,22,'001','qrLtSTables',false),
+	 (72,0,23,'001','qrLtSTables',false),
+	 (74,0,24,'001','qrLtSTables',false),
+	 (78,0,25,'001','qrLtSTables',false),
+	 (82,1,26,'001','qrLtSTables',false),
+	 (86,0,27,'001','qrLtSTables',false),
+	 (87,0,27,'002','qrLtDAgence',false),
+	 (90,1,28,'002','qrLtDGrille',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (94,1,31,'001','qrLtSTables',false),
+	 (98,1,32,NULL,NULL,false),
+	 (102,1,41,'002','qrLtSDossier',false),
+	 (103,0,41,'030','qrLbSynthese',false),
+	 (106,0,42,NULL,NULL,false),
+	 (110,0,43,NULL,NULL,false),
+	 (114,1,44,'070','qrMDArchive',false),
+	 (118,1,45,'070','qrMDArchive',false),
+	 (200,0,101,'006','qrJournal',false),
+	 (201,0,101,'005','qrLabelList',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (204,0,106,'042','qrTransfertCCP',false),
+	 (205,0,106,'043','qrAVISVIRM01',false),
+	 (206,0,106,'044','qrAVISVIRM01SPR',false),
+	 (207,0,106,'045','qrAVISVIRM02',false),
+	 (208,0,106,'046','qrAVISVIRM02SPR',false),
+	 (209,0,106,'047','qrAVISVIRM03',false),
+	 (210,0,106,'048','qrAVISVIRM03SPR',false),
+	 (211,0,106,'049','qrAVISVIRBan',false),
+	 (212,0,106,'094','qrAVISVIRM04',false),
+	 (213,0,106,'095','qrAVISVIRM04SPR',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (221,0,102,'070','qrBulletin',false),
+	 (231,0,103,'006','qrJournal',false),
+	 (232,0,103,'081','qrViremOneMaster',false),
+	 (233,0,103,'082','qrViremTwoMaster',false),
+	 (241,0,104,'050','qrJournal',false),
+	 (242,0,104,'051','qrRecapOneMaster',false),
+	 (243,0,104,'052','qrRecapTwoMaster',false),
+	 (250,0,105,'006','qrJournal',false),
+	 (251,0,105,'005','qrLabelList',false),
+	 (260,0,107,'006','qrJournal',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (261,0,107,'005','qrLabelList',false),
+	 (270,0,108,'091','qrMandatAnnexe01',false),
+	 (271,0,108,'092','qrMandatAnnexe02',false),
+	 (272,0,108,'093','qrMandatNormal01',false),
+	 (273,0,108,'097','qrMandatWilaya01',false),
+	 (280,0,109,'006','qrJournal',false),
+	 (281,0,109,'005','qrLabelList',false),
+	 (282,0,109,'096','qrFeuillet1',false),
+	 (283,0,109,'098','qrFeuillet2',false),
+	 (284,0,109,'099','qrFeuillet3',false);
+INSERT INTO [Etat] ([Cle],[Type_Document],[Cle_DBTable],[Code_Style_Etat],[Nom_Etat],[Local_DataSets]) VALUES
+	 (285,0,109,'100','qrFeuillet4',false),
+	 (286,0,109,'101','qrFeuillet5',false),
+	 (287,0,110,'102','qrRappel',false),
+	 (288,0,112,'104','qrG29',false),
+	 (289,0,108,'105','qrMandatNormal02',false),
+	 (290,0,108,'107','qrMandatPaiement',false),
+	 (291,0,108,'108','qrMandatRecap',false),
+	 (292,0,108,'109','qrMandatTiaret',false),
+	 (293,0,104,'110','qrRecapParAgence',false);
