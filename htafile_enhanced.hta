@@ -4091,7 +4091,7 @@ function engDosAddProjects(){
   var list=[],i,el;
   for(i=0;i<engProjAvail.length;i++){el=$("engdP_"+i);if(el&&el.checked)list.push(engProjAvail[i]);}
   if(!list.length){alert("Cochez au moins un projet enregistre.");return;}
-  if(!confirm("Importer النتائج المحفوظة لـ "+list.length+" projet(s) dans le dossier "+d.no+" ?\nAucun recalcul ne sera lance."))return;
+  if(!confirm("Importer les resultats sauvegardes de "+list.length+" projet(s) dans le dossier "+d.no+" ?\nAucun recalcul ne sera lance."))return;
   var ok=[],bad=[],pos=0;
   ENG_DOS_IMPORTING=true;
   engMsg('<span class="muted">Importation des resultats sauvegardes : 0 / '+list.length+'...</span>');
