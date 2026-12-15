@@ -4113,7 +4113,7 @@ function engDosAddProjects(){
       if(!st||st.type!==PROJ_TYPE||!st.agents)throw new Error("fichier de projet invalide");
       rs=st.engagementSnapshot;
       if(!rs||Number(rs.version)!==1||rs.complete!==true||!rs.data)
-        throw new Error("aucun resultat sauvegarde. Ouvrez ce projet, calculez-le une seule fois puis enregistrez-le.");
+        throw new Error("aucun resultat sauvegarde. Ouvrez ce projet et lancez son calcul une seule fois ; le resultat sera sauvegarde automatiquement.");
       if(!rs.inputSignature)throw new Error("signature des entrees absente : resultats non verifies");
       check=engValidateSnapshot(rs.data);
       if(!check.ok)throw new Error(check.msg);
