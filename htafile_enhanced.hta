@@ -1787,7 +1787,7 @@ function doRappel() {
     var nkc=nkRule(code),ruleHit=ruleByKey[nkc]||ruleByKey[nkRule(lib)]||null;
     known[key0]=true;
     var metaCalc={mode:rv(meta.rows[i][4]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8])};
-    if(excl[key0]||(!corpRubSet[key0]&&!modelRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
+    if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
     var it={key:key0,code:code,lib:lib,mode:rv(meta.rows[i][4]),automatic:rv(meta.rows[i][5]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8]),imposable:(rv(meta.rows[i][9])==="Oui"),cotisable:(rv(meta.rows[i][10])==="Oui"),arab:(meta.rows[i].length>11?trim(rv(meta.rows[i][11])):"")};
     it.calculated=isCalculatedRubrique(it);
     if(ruleHit){
@@ -2125,7 +2125,7 @@ function doRappel() {
     var oldIdx=rpIdx(G,catP,echP),newIdx=rpIdx(G,catP,newE);
     if(!oldIdx||!newIdx||oldIdx.total===0){warnOnce(e.mat+": indice impossible pour "+gk+", categorie "+catP+".");return null;}
     var regNew=(mEnd.getFullYear()>=RULE_FROM_YEAR),hasRules=!!corpsHasRules["k"+e.corpsCode];
-    return {lkey:gk+"|"+catP+"|"+echP+"|"+newE+(hasRules?(regNew?"|N":"|O")+"|"+(e.gkind||"base"):""),gkind:(e.gkind||"base"),regNew:regNew,gk:gk,ref:ref,catP:catP,echP:echP,newE:newE,oldIdx:oldIdx,newIdx:newIdx,catFound:catFound,sbV:sbV,iepV:iepV};
+    return {lkey:gk+"|"+catP+"|"+echP+"|"+newE+(hasRules?(regNew?"|N":"|O")+"|"+(e.gkind||"base"):""),gkind:(e.gkind||"base"),regNew:regNew,gk:gk,ref:ref,catP:catP,echP:echP,newE:newE,oldIdx:oldIdx,newIdx:newIdx,catFound:catFound,synthetic:synthetic,sbV:sbV,iepV:iepV};
   }
   /* ---- Etape 2 : montants du bloc (le bulletin complet de reference n est lu qu ici). Montants par 30 jours conserves : le rappel = difference x jours / 30. ---- */
   function fullCalc(ld,e,contPayKey,contAmount){
@@ -2135,7 +2135,7 @@ function doRappel() {
     var oldTot=r2(baseMin+iepOld),newTot=r2(baseMin+iepNew),oldSalary=[],newSalary=[],unit=[],rateArr=[];
     function setRate(q0,pctFrac){var fr=Math.round(pctFrac*1e6)/1e6;if(fr>0&&r2(fr*oldTot)===oldSalary[q0]&&r2(fr*newTot)===newSalary[q0]&&(oldSalary[q0]!==0||newSalary[q0]!==0))rateArr[q0]=fr;}
     for(q=0;q<rubs.length;q++){
-      var modelP=modelValsByMat["k"+lc(e.mat)]||{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:(modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
+      var modelP=ld.synthetic?(modelValsByMat["k"+lc(e.mat)]||{}):{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:(modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
       var pct=null;
       if(q===irgIdx){oldAmount=0;newAmount=0;}
       else if(isContagieuxRubrique(rubs[q])){var fixedAmount=(rubs[q].key===contPayKey)?contAmount:0;oldAmount=r2(fixedAmount);newAmount=oldAmount;}
