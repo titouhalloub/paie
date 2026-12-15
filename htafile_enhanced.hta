@@ -2001,8 +2001,12 @@ function doRappel() {
     if(best)return best;
     for(q2=0;q2<list.length;q2++){var c2=list[q2];if(c2.serial>serEnd)continue;if(!best||c2.serial>best.serial)best=c2;}
     if(best){warnOnce(mat+": aucun bulletin de la grille "+gk+" avant "+dateFmt(pEnd)+"; bulletin "+best.period+" utilise a la place.");return best;}
-    for(q2=0;q2<list.length;q2++){var c3=list[q2];if(c3.gk!==gk)continue;if(!best||c3.serial<best.serial)best=c3;}
-    if(best)warnOnce(mat+": aucun bulletin avant "+dateFmt(pEnd)+" pour la grille "+gk+"; bulletin posterieur "+best.period+" utilise.");
+    /* Periode anterieure au premier bulletin : utiliser le bulletin le plus proche
+       de CE MEME agent, meme s'il appartient a une autre grille. Les valeurs fixes
+       (IFORF, zone, contagion...) sont ainsi reprises depuis un autre mois du salarie,
+       tandis que le salaire et l'IEP sont recalcules avec la grille du mois demande. */
+    for(q2=0;q2<list.length;q2++){var c3=list[q2];if(!best||c3.serial<best.serial)best=c3;}
+    if(best)warnOnce(mat+": aucun bulletin anterieur au "+dateFmt(pEnd)+"; bulletin le plus ancien de cet agent ("+best.period+") utilise pour les rubriques fixes.");
     return best;
   }
   /* ---- Etape 1 (rapide) : UNE requete groupee lit, pour tous les agents, le salaire de base et l IEP de chaque mois archive.
