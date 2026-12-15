@@ -997,8 +997,7 @@ function rpResolveF(rows, n, mir) {
       else if (f.k === "sum") {
         lst = []; for (i = 0; i < f.c.length; i++) lst.push(sr(f.c[i]));
         if (lst.length) { txt = "SUM(" + lst.join(",") + ")"; if (f.n && f.n.length) { o = []; for (i = 0; i < f.n.length; i++) o.push(sr(f.n[i])); txt += "-SUM(" + o.join(",") + ")"; } }
-        else if (f.n && f.n.length) { o = []; for (i = 0; i < f.n.length; i++) o.push(sr(f.n[i])); txt = "-SUM(" + o.join(",") + ")"; }
-      }
+        else if (f.n && f.n.length) { o = []; for (i = 0; i < f.n.length; i++) o.push(sr(f.n[i])); txt = "-SUM(" + o.join(",") + ")"; }      }
       else if (f.k === "rap") txt = "ROUND((R[-1]C-R[-2]C)*" + sr(f.d) + "/30,2)";
       else if (f.k === "expr") txt = f.t.replace(/\[(\d+)\]/g, function (m0, g) { return sr(parseInt(g, 10)); });
       else if (f.k === "agg") {
@@ -1083,7 +1082,7 @@ function buildXls(sheets) {
   for (dk in RP_DYN) if (RP_DYN.hasOwnProperty(dk)) {
     dv = RP_DYN[dk];
     dbd = dv.bw ? '<Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="' + dv.bw + '"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="' + dv.bw + '"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="' + dv.bw + '"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="' + dv.bw + '"/></Borders>' : '';
-    dal = '<Alignment ss:Horizontal="' + (dv.hal === 3 ? "Right" : (dv.hal === 1 ? "Left" : "Center")) + '" ss:Vertical="Center"' + (dv.wrap ? ' ss:WrapText="1"' : '') + ' ss:ReadingOrder="RightToLeft"/>';
+    dal = '<Alignment ss:Horizontal="' + (dv.hal === 3 ? "Right" : (dv.hal === 1 ? "Left" : "Center")) + '" ss:Vertical="Center" ss:ReadingOrder="RightToLeft"/>';
     dfn = '<Font ss:FontName="' + dv.font + '"' + (dv.font === "Arabic Transparent" ? ' x:CharSet="178"' : '') + ' ss:Size="' + dv.size + '"' + (dv.bold ? ' ss:Bold="1"' : '') + '/>';
     o.push('<Style ss:ID="' + dk + '">' + dal + dfn + '<NumberFormat ss:Format="#,##0.00"/>' + dbd + '</Style>');
   }
@@ -1421,7 +1420,7 @@ function rpLoadEmployees() {
     var where = rpFilterWhere();
     var qFrom = "FROM (((Dossier dos LEFT JOIN Grade g ON g.Code = dos.Code_Grade) LEFT JOIN Corps c ON c.Code = g.Code_Corps) LEFT JOIN Classe cl ON cl.Cle = g.Cle_Classe) LEFT JOIN IEP ie ON ie.Cle = dos.Cle_IEP " +
       "WHERE " + where + " ORDER BY dos.Nom, dos.Prenom, dos.Matricule";
-    var qSel = "SELECT dos.Matricule, dos.Nom, dos.Prenom, cl.Categorie_Classe, cl.Section_Classe, ie.Echelon, ie.IEP, g.Code_Corps, c.Libelle, dos.Nom_Arab, dos.Prenom_Arab, g.Libelle, g.Code ";
+    var qSel = "SELECT dos.Matricule, dos.Nom, dos.Prenom, cl.Categorie_Classe, cl.Section_Classe, ie.Echelon, ie.IEP, g.Code_Corps, c.Libelle, dos.Nom_Arab, dos.Prenom_Arab, g.Libelle ";
     var q;try{q = qr(qSel + ", g.Libelle_Arab " + qFrom);}catch(eGa){q = qr(qSel + qFrom);}
     rpEmployees = [];
     var i,r, html = '<p><b>Choisissez les agents et parametrez chaque rappel individuellement.</b> Les dates de fin sont inclusives jusqu’au mois indique.</p>' +
@@ -1491,7 +1490,7 @@ function rpLoadEmployees() {
     fillSel("rpBaseGlobal", gl);
     for(i=0;i<q.rows.length;i++) {
       r=q.rows[i]; var nameAr=trim(rv(r[9])+" "+rv(r[10])), nameFr=trim(rv(r[1])+" "+rv(r[2]));
-      var emp={mat:rv(r[0]), name:nameAr||nameFr, nameAr:nameAr, nameFr:nameFr, cat:rpCatKey(rv(r[3]),rv(r[4])), sec:rv(r[4]), old:rpEchNum(rv(r[5])), iep:rv(r[6]), corpsCode:rv(r[7]), corpsName:rv(r[8]), grade:trim(rv(r[11])+" "+(r.length>13?rv(r[13]):"")), gradeCode:rv(r[12])};
+      var emp={mat:rv(r[0]), name:nameAr||nameFr, nameAr:nameAr, nameFr:nameFr, cat:rpCatKey(rv(r[3]),rv(r[4])), sec:rv(r[4]), old:rpEchNum(rv(r[5])), iep:rv(r[6]), corpsCode:rv(r[7]), corpsName:rv(r[8]), grade:trim(rv(r[11])+" "+(r.length>12?rv(r[12]):""))};
       emp.gkind=rpGradeKind(emp.grade);emp.id=i; rpEmployees.push(emp);
       html += '<tr id="rpr_'+i+'"><td><input type="checkbox" id="rps_'+i+'" checked onclick="if($(\'rpOnlyChecked\')&&$(\'rpOnlyChecked\').checked)rpFilterList();"></td><td>'+esc(emp.mat)+'</td><td dir="'+(nameAr?'rtl':'auto')+'" lang="'+(nameAr?'ar':'')+'">'+esc(emp.name)+'</td><td>'+esc(emp.cat||rv(r[3]))+'</td><td>'+emp.old+'</td>'+
         '<td><input id="rpn_'+i+'" size="3" value="'+Math.min(12,emp.old+1)+'"></td>'+
@@ -1698,7 +1697,7 @@ function doRappel() {
     baseVals[empKey]=baseMap;
     for(var seenKey in baseMap)if(baseMap.hasOwnProperty(seenKey))seen[seenKey]=true;
   }
-  /* Les bulletins ne sont plus une condition de calcul : les periodes sans archive sont reconstruites par les grilles. */
+  if(!hasReference){rpFail("Aucun bulletin archive exploitable pour les agents selectionnes : impossible de definir le salaire reel de reference.");return;}
   rpStage="lecture du catalogue des rubriques";
   /* Only rubriques actually used by the corps of the selected agents are kept. */
   rpStage="lecture des rubriques propres au corps";
@@ -1708,12 +1707,9 @@ function doRappel() {
   var corpRub=qr("SELECT DISTINCT d.Code_Rubrique FROM ((Archive_Detail d INNER JOIN Archive a ON a.Cle_Archive=d.Cle_Archive) INNER JOIN Dossier dos ON dos.Matricule=a.Matricule) INNER JOIN Grade g ON g.Code=dos.Code_Grade WHERE a.Code_Traitement=0 AND g.Code_Corps IN ("+corpsList.join(",")+")");
   var corpRubSet={};
   for(i=0;i<corpRub.rows.length;i++)corpRubSet["k"+lc(rv(corpRub.rows[i][0]))]=true;
+  if(!corpRub.rows.length){rpFail("Aucune rubrique archivee trouvee pour le(s) corps selectionne(s).");return;}
   rpStage="lecture du catalogue des rubriques";
   var meta;try{meta=qr("SELECT Code,Libelle,Code_Type,Ordre,Code_Mode_Calcul,Code_Automatique,Code_Bareme,Base,Nombre_Taux,Imposable,Cotisable,Libelle_Arab FROM Rubrique ORDER BY Ordre");}catch(eAr){meta=qr("SELECT Code,Libelle,Code_Type,Ordre,Code_Mode_Calcul,Code_Automatique,Code_Bareme,Base,Nombre_Taux,Imposable,Cotisable FROM Rubrique ORDER BY Ordre");}
-  /* Montants forfaitaires statutaires : source Modele_Detail du modele rattache au grade ou au corps. */
-  var modelRubSet={},modelValsByMat={},modelRows,modelCode,modelKey,mi0,mr0;
-  function rpModelCode(table,code){var z=null;try{var x=qr("SELECT Code_Modele FROM "+table+" WHERE Code='"+sq(code)+"'");if(x.rows.length&&rv(x.rows[0][0])!==null&&rv(x.rows[0][0])!=="")z=String(rv(x.rows[0][0]));}catch(exM){}return z;}
-  for(i=0;i<selected.length;i++){e=selected[i];modelCode=rpModelCode("Grade",e.gradeCode);if(!modelCode)modelCode=rpModelCode("Corps",e.corpsCode);if(!modelCode)continue;modelKey="k"+lc(e.mat);modelValsByMat[modelKey]={};try{modelRows=qr("SELECT Code_Rubrique,Valeur FROM Modele_Detail WHERE CStr(Code_Modele)='"+sq(modelCode)+"'");for(mi0=0;mi0<modelRows.rows.length;mi0++){mr0=modelRows.rows[mi0];var mrv=rv(mr0[1]),mrc="k"+lc(rv(mr0[0]));if(mrv!==null&&mrv!==undefined&&isFinite(parseFloat(String(mrv)))){modelValsByMat[modelKey][mrc]=parseFloat(String(mrv));modelRubSet[mrc]=true;}}}catch(exMD){}}
   var exclTxt=trim($('rpExcl').value),exclList=exclTxt?exclTxt.split(/[ ,;]+/):[],excl={},forceFixed={},forceCalc={};
   for(i=0;i<exclList.length;i++)excl["k"+lc(exclList[i])]=true;
   var fxTxt=trim($('rpFixed').value),fxList=fxTxt?fxTxt.split(/[ ,;]+/):[],clTxt=trim($('rpCalc').value),clList=clTxt?clTxt.split(/[ ,;]+/):[];
@@ -1785,9 +1781,7 @@ function doRappel() {
     var code=rv(meta.rows[i][0]),key0="k"+lc(code),lib=rv(meta.rows[i][1])||code,ty=parseFloat(rv(meta.rows[i][2]));
     var lr=leadRank({code:code,lib:lib});
     var nkc=nkRule(code),ruleHit=ruleByKey[nkc]||ruleByKey[nkRule(lib)]||null;
-    known[key0]=true;
-    var metaCalc={mode:rv(meta.rows[i][4]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8])};
-    if(excl[key0]||(!corpRubSet[key0]&&!modelRubSet[key0]&&lr<0&&!ruleHit&&!isCalculatedRubrique(metaCalc))||isAlwaysOut(code,lib))continue;
+    known[key0]=true;if(excl[key0]||(!corpRubSet[key0]&&lr<0&&!ruleHit)||isAlwaysOut(code,lib))continue;
     var it={key:key0,code:code,lib:lib,mode:rv(meta.rows[i][4]),automatic:rv(meta.rows[i][5]),bareme:rv(meta.rows[i][6]),base:rv(meta.rows[i][7]),taux:rv(meta.rows[i][8]),imposable:(rv(meta.rows[i][9])==="Oui"),cotisable:(rv(meta.rows[i][10])==="Oui"),arab:(meta.rows[i].length>11?trim(rv(meta.rows[i][11])):"")};
     it.calculated=isCalculatedRubrique(it);
     if(ruleHit){
@@ -1973,7 +1967,6 @@ function doRappel() {
   /* ---- bulletins de reference multi-bases : un bulletin ne sert que pour les
      periodes de SA propre grille (un bulletin 2022 ne corrige pas une periode 2023) ---- */
   function rpReadBaseVals(aid,dbi){
-    if(aid===null||aid===undefined||dbi===null||dbi===undefined||dbi<0)return {};
     var ck=dbi+":"+aid;if(baseValCache[ck])return baseValCache[ck];
     var m={};
     try{
@@ -2003,13 +1996,14 @@ function doRappel() {
   for(var rwi=0;rwi<ruleWarn.length;rwi++)warnOnce("Rubrique "+ruleWarn[rwi]+" absente du catalogue Rubrique : ajoutee selon la regle du corps (taux de la periode x base+IEP ; nouveau regime a partir du 01/01/"+RULE_FROM_YEAR+").");
   function rpChooseRef(mat,gk,pEnd){
     var list=candByMat["k"+lc(mat)];
-    if(!list||!list.length)return null;
-    var serEnd=pEnd.getFullYear()*12+pEnd.getMonth()+1,q2;
-    /* A reference is valid only for the exact month and the exact grid.
-       Never substitute the nearest earlier payslip for a missing month:
-       that month must be reconstructed from the statutory grid and rules. */
-    for(q2=0;q2<list.length;q2++){var c=list[q2];if(c.gk===gk&&c.serial===serEnd)return c;}
-    return null;
+    if(!list||!list.length)return null;    var serEnd=pEnd.getFullYear()*12+pEnd.getMonth()+1,best=null,q2;
+    for(q2=0;q2<list.length;q2++){var c=list[q2];if(c.gk!==gk||c.serial>serEnd)continue;if(!best||c.serial>best.serial)best=c;}
+    if(best)return best;
+    for(q2=0;q2<list.length;q2++){var c2=list[q2];if(c2.serial>serEnd)continue;if(!best||c2.serial>best.serial)best=c2;}
+    if(best){warnOnce(mat+": aucun bulletin de la grille "+gk+" avant "+dateFmt(pEnd)+"; bulletin "+best.period+" utilise a la place.");return best;}
+    for(q2=0;q2<list.length;q2++){var c3=list[q2];if(c3.gk!==gk)continue;if(!best||c3.serial<best.serial)best=c3;}
+    if(best)warnOnce(mat+": aucun bulletin avant "+dateFmt(pEnd)+" pour la grille "+gk+"; bulletin posterieur "+best.period+" utilise.");
+    return best;
   }
   /* ---- Etape 1 (rapide) : UNE requete groupee lit, pour tous les agents, le salaire de base et l IEP de chaque mois archive.
      Elle suffit a retrouver la categorie et l echelon de chaque mois ; les bulletins complets ne sont lus qu aux changements. ---- */
@@ -2096,20 +2090,15 @@ function doRappel() {
     monoCache[mk]=out;return out;
   }
   function leadOf(e,gk,key,oe,ne,mEnd){
-    var G=GRIDS[gk],ref=rpChooseRef(e.mat,gk,mEnd),synthetic=!ref;
-    if(!ref)ref={serial:mEnd.getFullYear()*12+mEnd.getMonth()+1,gk:gk,period:"Grille "+gk+" (systeme indiciaire)",aid:null,dbi:-1};
-    var tl=leadTL["k"+lc(e.mat)],t=tl?tl[ref.serial]:null,sbV=0,iepV=0,q,lr0,baseP,cl;
-    if(!synthetic&&t&&t.dbi===ref.dbi){sbV=t.sb;iepV=t.iep;}
-    else if(!synthetic){
+    var G=GRIDS[gk],ref=rpChooseRef(e.mat,gk,mEnd);
+    if(!ref){warnOnce(e.mat+" "+e.name+": aucun bulletin de reference pour la grille "+gk+" (avant "+dateFmt(mEnd)+"); mois ignore.");return null;}
+    var tl=leadTL["k"+lc(e.mat)],t=tl?tl[ref.serial]:null,sbV=0,iepV=0,q,lr0,baseP;
+    if(t&&t.dbi===ref.dbi){sbV=t.sb;iepV=t.iep;}
+    else{
       baseP=rpReadBaseVals(ref.aid,ref.dbi);fullReads++;
       for(q=0;q<rubs.length;q++){lr0=leadRank(rubs[q]);if(lr0===0&&!sbV)sbV=baseP[rubs[q].key]||0;if(lr0===1&&!iepV)iepV=baseP[rubs[q].key]||0;}
     }
-    if(synthetic){
-      var idxCurrent=rpIdx(G,key,oe);
-      if(!idxCurrent){warnOnce(e.mat+": indice absent pour "+gk+", categorie "+key+", echelon "+oe+".");return null;}
-      sbV=idxCurrent.min*PTV;iepV=idxCurrent.pts*PTV;cl={cat:key,ech:oe,catFound:true,echFound:true};
-    }else cl=classify(sbV,iepV,ref.gk||gk,key,oe);
-    var catP=cl.cat,echP=cl.ech,catFound=cl.catFound,mo=synthetic?null:monoFor(e,key,oe)[ref.serial];
+    var cl=classify(sbV,iepV,ref.gk||gk,key,oe),catP=cl.cat,echP=cl.ech,catFound=cl.catFound,mo=monoFor(e,key,oe)[ref.serial];
     if(!catFound)warnOnce(e.mat+" "+e.name+": le salaire de base du bulletin "+ref.period+" ("+r2(sbV)+") ne correspond a aucune categorie de la grille "+(ref.gk||gk)+"; categorie actuelle "+key+" utilisee.");
     /* la categorie change au 1er janvier : toute l annee civile du mois calcule prend la categorie la plus haute constatee sur les bulletins de CETTE annee
        (un bulletin de janvier encore a l ancienne categorie ou aux valeurs de l ancienne grille n est donc pas une periode a part) */
@@ -2127,17 +2116,17 @@ function doRappel() {
     var oldIdx=rpIdx(G,catP,echP),newIdx=rpIdx(G,catP,newE);
     if(!oldIdx||!newIdx||oldIdx.total===0){warnOnce(e.mat+": indice impossible pour "+gk+", categorie "+catP+".");return null;}
     var regNew=(mEnd.getFullYear()>=RULE_FROM_YEAR),hasRules=!!corpsHasRules["k"+e.corpsCode];
-    return {lkey:gk+"|"+catP+"|"+echP+"|"+newE+(hasRules?(regNew?"|N":"|O")+"|"+(e.gkind||"base"):""),gkind:(e.gkind||"base"),regNew:regNew,gk:gk,ref:ref,catP:catP,echP:echP,newE:newE,oldIdx:oldIdx,newIdx:newIdx,catFound:catFound,synthetic:synthetic,sbV:sbV,iepV:iepV};
+    return {lkey:gk+"|"+catP+"|"+echP+"|"+newE+(hasRules?(regNew?"|N":"|O")+"|"+(e.gkind||"base"):""),gkind:(e.gkind||"base"),regNew:regNew,gk:gk,ref:ref,catP:catP,echP:echP,newE:newE,oldIdx:oldIdx,newIdx:newIdx,catFound:catFound,sbV:sbV,iepV:iepV};
   }
   /* ---- Etape 2 : montants du bloc (le bulletin complet de reference n est lu qu ici). Montants par 30 jours conserves : le rappel = difference x jours / 30. ---- */
   function fullCalc(ld,e,contPayKey,contAmount){
-    var baseP=rpReadBaseVals(ld.ref.aid,ld.ref.dbi),q,oldIdx=ld.oldIdx,newIdx=ld.newIdx,sbV=ld.sbV,iepV=ld.iepV;if(ld.ref.aid!==null)fullReads++;
+    var baseP=rpReadBaseVals(ld.ref.aid,ld.ref.dbi),q,oldIdx=ld.oldIdx,newIdx=ld.newIdx,sbV=ld.sbV,iepV=ld.iepV;fullReads++;
     var baseMin=(ld.catFound&&Math.abs(sbV-oldIdx.min*PTV)<=PTV)?r2(sbV):r2(oldIdx.min*PTV);
     var iepOld=(iepV>0&&Math.abs(iepV-oldIdx.pts*PTV)<=PTV)?r2(iepV):r2(oldIdx.pts*PTV),iepNew=r2(newIdx.pts*PTV);
     var oldTot=r2(baseMin+iepOld),newTot=r2(baseMin+iepNew),oldSalary=[],newSalary=[],unit=[],rateArr=[];
     function setRate(q0,pctFrac){var fr=Math.round(pctFrac*1e6)/1e6;if(fr>0&&r2(fr*oldTot)===oldSalary[q0]&&r2(fr*newTot)===newSalary[q0]&&(oldSalary[q0]!==0||newSalary[q0]!==0))rateArr[q0]=fr;}
     for(q=0;q<rubs.length;q++){
-      var modelP=ld.synthetic?(modelValsByMat["k"+lc(e.mat)]||{}):{},actual=baseP.hasOwnProperty(rubs[q].key)?baseP[rubs[q].key]:((!ld.synthetic||!rubs[q].calculated)&&modelP.hasOwnProperty(rubs[q].key)?modelP[rubs[q].key]:0),oldAmount,newAmount,lr=leadRank(rubs[q]);
+      var actual=baseP[rubs[q].key]||0,oldAmount,newAmount,lr=leadRank(rubs[q]);
       var pct=null;
       if(q===irgIdx){oldAmount=0;newAmount=0;}
       else if(isContagieuxRubrique(rubs[q])){var fixedAmount=(rubs[q].key===contPayKey)?contAmount:0;oldAmount=r2(fixedAmount);newAmount=oldAmount;}
@@ -2156,25 +2145,15 @@ function doRappel() {
       }
       else if(rubs[q].sup&&rubs[q].sup["k"+e.corpsCode]&&(rubs[q].sup["k"+e.corpsCode]==="all"||ld.regNew)){oldAmount=0;newAmount=0;}
       else if(rubs[q].calculated){
-        var pct=null,decl=parseFloat(String(rubs[q].taux||"").replace("%","").replace(",","."));
-        var baseExpr=nrm(rubs[q].base||""),oldFromActual=false;
-        /* Sans bulletin du mois, un montant du Modele_Detail ne doit jamais etre pris pour une assiette/taux.
-           Pour les rubriques explicitement assises sur SBASE+IEP, le taux statutaire du catalogue fait foi. */
-        if(ld.synthetic&&isFinite(decl)&&decl>0&&decl<=100&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0){
-          pct=decl/100;
-        }else if(ld.synthetic){
-          warnOnce(e.mat+" "+e.name+": formule de la rubrique "+rubs[q].code+" ("+rubs[q].lib+") non reconstructible automatiquement depuis Base/Nombre_Taux; verifier sa regle statutaire.");
-          pct=0;
-        }else{
-          /* Avec un bulletin du mois exact : taux observe sur le bulletin, valide par le taux catalogue si proche. */
-          var payTot=(sbV>0&&iepV>=0)?r2(sbV+iepV):oldTot;if(!(payTot>0))payTot=oldTot;
-          oldFromActual=Math.abs(payTot-oldTot)<=1;
-          pct=(payTot>0)?(actual/payTot):0;
-          var pr=Math.round(pct*100);
-          if(pr>0&&Math.abs(pct*100-pr)<0.02)pct=pr/100;
-          if(actual!==0&&isFinite(decl)&&decl>0&&baseExpr.indexOf("sbase")>=0&&baseExpr.indexOf("iep")>=0&&Math.abs(pct*100-decl)<=1.5)pct=decl/100;
-        }
-        oldAmount=(!ld.synthetic&&oldFromActual)?r2(actual):r2(pct*oldTot);newAmount=r2(pct*newTot);
+        /* taux de CETTE periode = montant du bulletin / (base + IEP) ; un taux entier (25, 30, 50 %...) est restitue exactement */
+        /* le taux se calcule sur le salaire PORTE PAR LE BULLETIN (base + IEP de ce bulletin), pas sur l echelon theorique : le bulletin peut dater d un echelon anterieur */
+        var payTot=(sbV>0&&iepV>=0)?r2(sbV+iepV):oldTot;if(!(payTot>0))payTot=oldTot;
+        var pct=(payTot>0)?(actual/payTot):0,pr=Math.round(pct*100);
+        if(pr>0&&Math.abs(pct*100-pr)<0.02)pct=pr/100;
+        /* taux declare dans le catalogue des rubriques (Rubrique.Nombre_Taux, base SBASE+IEP) : il fait foi si le bulletin en est proche (arrondis, bulletin d un autre echelon) */
+        var decl=parseFloat(String(rubs[q].taux||"").replace("%","").replace(",","."));
+        if(actual!==0&&isFinite(decl)&&decl>0&&/sbase/i.test(String(rubs[q].base||""))&&Math.abs(pct*100-decl)<=1.5)pct=decl/100;
+        oldAmount=(Math.abs(payTot-oldTot)<=1)?r2(actual):r2(pct*oldTot);newAmount=r2(pct*newTot);
       } else {oldAmount=r2(actual);newAmount=oldAmount;}
       oldSalary.push(oldAmount);newSalary.push(newAmount);unit.push(newAmount-oldAmount);rateArr.push(null);
       if(q!==irgIdx&&lr<0&&!isContagieuxRubrique(rubs[q])){
@@ -2217,10 +2196,7 @@ function doRappel() {
     flushTot=tot;
     if(!key||!GRIDS["2007"][key]){warns.push(e.mat+" "+e.name+": categorie absente des grilles historiques ("+key+").");return;}
     if(ne===oe){warns.push(e.mat+" "+e.name+": echelon inchange, ignore.");return;}
-    if(!baseMeta){
-      baseMeta={serial:e.endN,period:"Grilles indiciaires / systeme compensatoire",aid:null,dbi:-1};
-      warnOnce(e.mat+" "+e.name+": aucun bulletin de reference; calcul par grilles indiciaires, regles compensatoires et montants forfaitaires du modele statutaire.");
-    }
+    if(!baseMeta&&!candByMat["k"+lc(e.mat)]){warns.push(e.mat+" "+e.name+": aucun bulletin de reference trouve (toutes bases confondues); rappel non calcule.");return;}
     /* I.Cont (indemnite de contagieux): fixed allowance, never indexed by the
        echelon ratio (old = new, recall = 0). The applicable category is read
        from THIS employee's own reference bulletin: only the contagieux rubric
@@ -2574,29 +2550,10 @@ function rpBandSheet(spec, prof) {
 /* ---------- bayan takmili ("\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a") : montants du rappel ranges par article budgetaire (etape qui precede l import dans les cartes d engagement).
    Reproduction du modele a.xls de l EPH : memes largeurs de colonnes (A..L), memes hauteurs de lignes, memes fusions horizontales, memes polices ; seuls les textes variables et les montants changent.
    Colonne logique 1 = A = a droite (miroir Excel par mirrorRows). Les fusions verticales du modele (2-3 lignes) sont rendues par une seule ligne de hauteur cumulee. ---------- */
-/* 9 cases fixes de "\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a" : le numero de case d une allocation est fixe pour un corps donne (base legale = regles CORPS_RULES de doRappel).
-   code de la regle -> numero de case ; nom et taux (avant -> apres le 01/01/2025) affiches dans la case. */
-var RP_SLOTS={
-  "100":{map:{"I_QUAL_M65%":1,"I.Qual MG Chef":1,"I.S.A.C.S %":2,"ISP 30 %":3},
-         nm:{1:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0623\u0647\u064a\u0644",2:"\u062a\u0639\u0648\u064a\u0636 \u062f\u0639\u0645 \u0646\u0634\u0627\u0637\u0627\u062a \u0627\u0644\u0635\u062d\u0629",3:"\u0627\u0644\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0646\u0648\u0639\u064a (ISP)"},
-         rt:{1:"\u0645\u0646 45% \u0625\u0644\u0649 65% (\u0631\u0626\u064a\u0633: \u0645\u0646 50% \u0625\u0644\u0649 70%)",2:"\u0645\u0646 45% \u0625\u0644\u0649 60%",3:"30% (\u0627\u0644\u0635\u0646\u0641 11 \u0641\u0645\u0627 \u0641\u0648\u0642)"}},
-  "1000":{map:{"I.A.S.O.S.R35%":1,"I.S.S.M.E40%":2,"I.TECHNI 25":3,"ISP 30 %":4},
-         nm:{1:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0625\u0644\u0632\u0627\u0645 \u0644\u0639\u0644\u0627\u062c\u0627\u062a \u0627\u0644\u062a\u0648\u0644\u064a\u062f \u0648\u0627\u0644\u0635\u062d\u0629 \u0627\u0644\u0625\u0646\u062c\u0627\u0628\u064a\u0629",2:"\u062a\u0639\u0648\u064a\u0636 \u062f\u0639\u0645 \u0627\u0644\u0635\u062d\u0629 \u0627\u0644\u0623\u0645 \u0648\u0627\u0644\u0637\u0641\u0644",3:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0642\u0646\u064a\u0629",4:"\u0627\u0644\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0646\u0648\u0639\u064a (ISP)"},
-         rt:{1:"\u0645\u0646 25% \u0625\u0644\u0649 35%",2:"\u0645\u0646 25% \u0625\u0644\u0649 40%",3:"\u0645\u0646 10% \u0625\u0644\u0649 25%",4:"30% (\u0627\u0644\u0635\u0646\u0641 11 \u0641\u0645\u0627 \u0641\u0648\u0642)"}},
-  "1100":{map:{"I.A.A.A.R35%":1,"I.S.A.A.R40%":2,"I.TECHNI25":3,"ISP 30 %":4},
-         nm:{1:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0625\u0644\u0632\u0627\u0645 \u0641\u064a \u0646\u0634\u0627\u0637\u0627\u062a \u0627\u0644\u062a\u062e\u062f\u064a\u0631 \u0648\u0627\u0644\u0625\u0646\u0639\u0627\u0634",2:"\u062a\u0639\u0648\u064a\u0636 \u062f\u0639\u0645 \u0646\u0634\u0627\u0637\u0627\u062a \u0627\u0644\u062a\u062e\u062f\u064a\u0631 \u0648\u0627\u0644\u0625\u0646\u0639\u0627\u0634",3:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0642\u0646\u064a\u0629",4:"\u0627\u0644\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0646\u0648\u0639\u064a (ISP)"},
-         rt:{1:"\u0645\u0646 25% \u0625\u0644\u0649 35%",2:"\u0645\u0646 25% \u0625\u0644\u0649 40%",3:"\u0645\u0646 10% \u0625\u0644\u0649 25%",4:"30% (\u0627\u0644\u0635\u0646\u0641 11 \u0641\u0645\u0627 \u0641\u0648\u0642)"}},
-  "200":{map:{"P.A.PM%":1,"I.S.A.PM 30 %":2,"I.S.A.PM 25%":2,"I.S.A.PM 55 %":2,"I.S.A.PM 50%":2,"I.TECHNI 10%":3,"ISP 30 %":4},
-         nm:{1:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0625\u0644\u0632\u0627\u0645 \u0627\u0644\u0634\u0628\u0647 \u0637\u0628\u064a",2:"\u062a\u0639\u0648\u064a\u0636 \u062f\u0639\u0645 \u0646\u0634\u0627\u0637\u0627\u062a \u0627\u0644\u0634\u0628\u0647 \u0637\u0628\u064a\u0629",3:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0642\u0646\u064a\u0629",4:"\u0627\u0644\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0646\u0648\u0639\u064a (ISP)"},
-         rt:{1:"\u0645\u0646 25% \u0625\u0644\u0649 40%",2:"\u0645\u0646 30% \u0623\u0648 25% \u0625\u0644\u0649 55% \u0623\u0648 50%",3:"10% (\u0627\u0644\u0635\u0646\u0641 12 \u0641\u0645\u0627 \u0641\u0648\u0642)",4:"30% (\u0627\u0644\u0635\u0646\u0641 11 \u0641\u0645\u0627 \u0641\u0648\u0642)"}},
-  "1400":{map:{"IASS":1,"IASS50":1,"IASS55":1,"I_QUAL_MS50":2,"I_QUAL_M55":2,"I_QUAL_M65":2,"I_ENC45":3,"I_ENC50":3,"I_ENC60":3},
-         nm:{1:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u0625\u0644\u0632\u0627\u0645 \u0641\u064a \u0627\u0644\u0639\u0644\u0627\u062c \u0627\u0644\u0645\u062a\u062e\u0635\u0635",2:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0623\u0647\u064a\u0644",3:"\u062a\u0639\u0648\u064a\u0636 \u0627\u0644\u062a\u0623\u0637\u064a\u0631"},
-         rt:{1:"\u0645\u0646 30-40-45% \u0625\u0644\u0649 40-50-55%",2:"\u0645\u0646 35-40-50% \u0625\u0644\u0649 50-55-65%",3:"\u0645\u0646 35-40-50% \u0625\u0644\u0649 45-50-60%"}}
-};
 var RP_DYN={};
-function rpDynStyle(font,size,bold,hal,bw,wrap){
-  var id="d"+size+(bold?"b":"n")+hal+bw+(font==="T"?"t":"a")+(wrap?"w":"");
-  RP_DYN[id]={font:font==="T"?"Times New Roman":"Arabic Transparent",size:size,bold:bold,hal:hal,bw:bw,wrap:!!wrap};
+function rpDynStyle(font,size,bold,hal,bw){
+  var id="d"+size+(bold?"b":"n")+hal+bw+(font==="T"?"t":"a");
+  RP_DYN[id]={font:font==="T"?"Times New Roman":"Arabic Transparent",size:size,bold:bold,hal:hal,bw:bw};
   return id;
 }
 function rpSuppSheet(prof,d,prevSheets,corpsArab){
@@ -2624,31 +2581,8 @@ function rpSuppSheet(prof,d,prevSheets,corpsArab){
   /* cotisations patronales : 23.75 % / 1 % / 0.25 % des gains cotisables (articles 1.5.2 / 1.5.3 / 1.5.4) */
   by["1.5.2"]=cot>0?r2(cot*0.2375):0;by["1.5.3"]=cot>0?r2(cot*0.01):0;by["1.5.4"]=cot>0?r2(cot*0.0025):0;
   try{per=engPeriod();}catch(e1){}
-  /* ---- 9 cases fixes : allocations du corps ---- */
-  var slotsOut=[],sIdx,cc="",mx,ccnt={},rj,sm,rsl2,sno,sk,extraN=0;
-  for(i=0;i<d.empTotals.length;i++){for(mx=0;mx<rpEmployees.length;mx++)if(String(rpEmployees[mx].mat)===String(d.empTotals[i].mat)){cc=String(rpEmployees[mx].corpsCode||"");ccnt[cc]=(ccnt[cc]||0)+1;break;}}
-  for(k in ccnt)if(ccnt.hasOwnProperty(k)&&(!cc||ccnt[k]>ccnt[cc]))cc=k;
-  for(i=0;i<9;i++)slotsOut.push(null);
-  sm=RP_SLOTS[cc]||null;
-  for(j=0;j<d.rubs.length;j++){
-    kind=d.rubKinds[j];if(kind==="ret"||kind==="lead"||kind==="af")continue;
-    tot=0;for(i=0;i<d.empTotals.length;i++)tot+=Number(d.empTotals[i].tot[j])||0;
-    tot=r2(tot);if(Math.abs(tot)<0.005)continue;
-    rub=d.rubs[j];sno=0;
-    if(sm&&rub.rule&&rub.rule.corps&&rub.rule.corps["k"+cc]&&sm.map[rub.rule.corps["k"+cc].code])sno=sm.map[rub.rule.corps["k"+cc].code];
-    if(sno){
-      if(!slotsOut[sno-1])slotsOut[sno-1]={nm:sm.nm[sno],rt:sm.rt[sno],v:0};
-      slotsOut[sno-1].v=r2(slotsOut[sno-1].v+tot);
-    }else{
-      /* allocation sans regle legale (corps sans regles, ou rubrique propre au corps) : case libre suivante, dans l ordre du catalogue */
-      sk=-1;for(i=0;i<9;i++)if(!slotsOut[i]&&(!sm||i>=maxSno(sm))){sk=i;break;}
-      if(sk<0){warns.push("\u0628\u064a\u0627\u0646 \u062a\u0643\u0645\u064a\u0644\u064a : \u0644\u0627 \u062a\u0648\u062c\u062f \u062e\u0627\u0646\u0629 \u0634\u0627\u063a\u0631\u0629 \u0644\u0644\u0645\u0646\u062d\u0629 : "+(rub.arab?rub.arab:(rub.lib||rub.code)));continue;}
-      slotsOut[sk]={nm:rub.arab?rub.arab:(rub.lib||rub.code),rt:(/^\s*[0-9]+([.,][0-9]+)?\s*$/.test(String(rub.taux||"")))?(String(rub.taux).replace(/^\s+|\s+$/g,"")+"%"):"\u0645\u0628\u0644\u063a \u062b\u0627\u0628\u062a",v:tot};
-    }
-  }
-  function maxSno(m0){var z,mm=0;for(z in m0.nm)if(m0.nm.hasOwnProperty(z)&&parseInt(z,10)>mm)mm=parseInt(z,10);return mm;}
   yrF=(engReg&&engReg.annee)?String(engReg.annee):String(new Date().getFullYear());
-  pgs=5; /* feuilles 2, 3, 4, 5 et rendement : toujours 05 */
+  if(prevSheets)for(i=0;i<prevSheets.length;i++)if(prevSheets[i])pgs+=prevSheets[i].pages||0;
   for(i=0;i<nC;i++){w.push(Math.round((Math.floor(COLW[i]*7+5)*0.75)*100)/100);wTot+=w[i];}
   /* emplacements du modele : T1 (4), T2 (4), T3 (cotisations ; la zone A:C n a que la case de montant), T4 (3 cases libres pour les autres articles) */
   var T1=["1.1.1","1.1.3","1.2.9","1.2.11"],T2=["1.2.12","1.2.13","1.2.41","1.2.48"],T3=["-","1.5.2","1.5.3","1.5.4"],k,rest=[],keys=[];
@@ -2657,7 +2591,7 @@ function rpSuppSheet(prof,d,prevSheets,corpsArab){
   for(i=0;i<keys.length;i++){k=keys[i];if(T1.indexOf(k)<0&&T2.indexOf(k)<0&&T3.indexOf(k)<0&&Math.abs(by[k])>=0.005)rest.push(k);}
   var ROMAN={"1":"I","2":"II","3":"III","4":"IV"};
   var sTitle1=rpDynStyle("A",18,true,2,0),sTitle2=rpDynStyle("A",16,true,2,0),sTitle3=rpDynStyle("A",20,true,2,0),sBox22=rpDynStyle("A",22,true,2,2),sHdr=rpDynStyle("A",22,true,2,1),sVal=rpDynStyle("T",22,true,2,1),sAmt=rpDynStyle("A",24,true,2,2),
-      sFootR=rpDynStyle("A",22,true,3,2),sFootC=rpDynStyle("A",18,true,2,2),sPlace=rpDynStyle("A",26,true,2,0),sDir=rpDynStyle("A",36,true,2,0),sNone=rpDynStyle("A",10,false,2,0),sSH=rpDynStyle("A",14,true,2,1,true),sSN=rpDynStyle("A",14,true,3,1,true),sSR=rpDynStyle("A",12,false,2,1,true),sSA=rpDynStyle("A",16,true,2,1);
+      sFootR=rpDynStyle("A",22,true,3,2),sFootC=rpDynStyle("A",18,true,2,2),sPlace=rpDynStyle("A",26,true,2,0),sDir=rpDynStyle("A",36,true,2,0),sNone=rpDynStyle("A",10,false,2,0);
   function row(h,cells){cells.h=h;cells.gr=true;rows.push(cells);hTot+=h;}
   function C(n,st,txt,type){var c=X(type||"S",txt===undefined?"":txt,st);if(n>1)c.m=n-1;return c;}
   function blank(h){row(h,[C(12,sNone,"")]);}
@@ -2701,20 +2635,6 @@ function rpSuppSheet(prof,d,prevSheets,corpsArab){
     sl=[spare[i][0]===undefined?null:spare[i][0],spare[i][1]===undefined?null:spare[i][1],spare[i][2]===undefined?null:spare[i][2],undefined];
     table(sl,30,30,48);
     if(i<spare.length-1)blank(13.5);
-  }
-  blank(13.5);
-  /* ---- 9 cases fixes pour les allocations du corps : (nom | taux ou montant | montant calcule), 3 lignes x 3 cases ---- */
-  row(33,[C(12,sBox22,"\u0627\u0644\u0645\u0646\u062d \u0648\u0627\u0644\u062a\u0639\u0648\u064a\u0636\u0627\u062a \u0627\u0644\u0645\u0633\u062a\u062d\u0642\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0633\u0644\u0643")]);
-  var sh=[],sr,sc,sl2;
-  for(sc=0;sc<3;sc++)sh.push(C(2,sSH,"\u0627\u0644\u0645\u0646\u062d\u0629 \u0623\u0648 \u0627\u0644\u062a\u0639\u0648\u064a\u0636"),C(1,sSH,"\u0627\u0644\u0646\u0633\u0628\u0629 \u0623\u0648 \u0627\u0644\u0645\u0628\u0644\u063a"),C(1,sSH,"\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u062d\u0633\u0648\u0628 (\u062f\u062c)"));
-  row(33,sh);
-  for(sr=0;sr<3;sr++){
-    sh=[];
-    for(sc=0;sc<3;sc++){
-      sl2=slotsOut[sr*3+sc];
-      sh.push(C(2,sSN,sl2?sl2.nm:""),C(1,sSR,sl2?sl2.rt:""),sl2&&Math.abs(sl2.v)>=0.005?C(1,sSA,""+sl2.v,"N"):C(1,sSA,""));
-    }
-    row(40,sh);
   }
   blank(13.5);
   /* ---- pied ---- */
@@ -3075,8 +2995,7 @@ function rpBuildSheetsAt(prof) {
     if(cur.length)gl.push({rows:cur,tot:[],h:cur.length*ROWH});
     function sumRow(l1,l2,vs3){var r=[X("S",l1+(l2&&l2!==l1?"  "+l2:""),"bf"),X("E","","bf"),X("E","","bf"),X("E","","bf"),X("E","","bf"),X("E","","bf"),X("E","","bf")],z3;for(z3=0;z3<vs3.length;z3++){var cn3=cellN(vs3[z3],"bn");cn3.f={k:"agg"};r.push(cn3);}r.h=ROWH;return r;}
     function pageSums(list){var vs4=[],z4,y,s0;for(z4=0;z4<defs.length+1;z4++){s0=0;for(y=0;y<list.length;y++){var c0=list[y].tot[7+z4];if(c0)s0+=parseFloat(rv(c0));}vs4.push(r2(s0));}return vs4;}
-    var tg=[];for(z=0;z<sums.length;z++)tg.push(r2(sums[z]));
-    var fr=sumRow(T("TOTAL GENERAL"),T("TOTAL GENERAL"),tg);fr.h=FOOTH;fr.role="ft";
+    var tg=[];for(z=0;z<sums.length;z++)tg.push(r2(sums[z]));    var fr=sumRow(T("TOTAL GENERAL"),T("TOTAL GENERAL"),tg);fr.h=FOOTH;fr.role="ft";
     var row2=[X("S",T("Matricule"),"h"),X("S",T("Nom et prenom"),"h"),X("S",T("Jours rappel (base 30j)"),"h"),X("S",T("Categorie"),"h"),X("S",T("Echelon"),"h"),X("S",T("Indice min"),"h"),X("S",T("Points echelon"),"h")];
     for(q=0;q<defs.length;q++)row2.push(X("S",hdrT(defs[q].label),"h"));row2.push(X("S",T("Total"),"h"));
     return rpBandSheet({name:T(sheetName),label:T(sheetName),nc:n,idN:2,groups:gl,hdr:row2,head:function(nn,rows){headBlock(nn,title,rows,corner,periodLabel);},pageTotal:function(list,no,cnt){var r=sumRow(T("TOTAL PAGE"),no+" / "+cnt,pageSums(list));r.h=TOTH;r.role="pt";return r;},foot:fr,signoff:true},prof);
@@ -3505,7 +3424,7 @@ function rpDynCss(){
   var k,v,o=[];
   for(k in RP_DYN)if(RP_DYN.hasOwnProperty(k)){
     v=RP_DYN[k];
-    o.push("td.s_"+k+"{font-family:'"+v.font+"',Arial,sans-serif;font-size:"+v.size+"pt;font-weight:"+(v.bold?"bold":"normal")+";text-align:"+(v.hal===3?"right":(v.hal===1?"left":"center"))+";white-space:"+(v.wrap?"normal":"nowrap")+";overflow:visible;"+(v.bw?"border:"+(v.bw>1?"2":"1")+"px solid #000":"border:0")+"}");
+    o.push("td.s_"+k+"{font-family:'"+v.font+"',Arial,sans-serif;font-size:"+v.size+"pt;font-weight:"+(v.bold?"bold":"normal")+";text-align:"+(v.hal===3?"right":(v.hal===1?"left":"center"))+";white-space:nowrap;overflow:visible;"+(v.bw?"border:"+(v.bw>1?"2":"1")+"px solid #000":"border:0")+"}");
   }
   return o.join("");
 }
@@ -4075,8 +3994,7 @@ function engSnapCur(){
     rubs.push({key:key,code:rub.code||"",lib:rub.lib||"",arab:rub.arab?rub.arab:rubArabic(rub.code,rub.lib,false),kind:d.rubKinds[j],total:tot});
     for(i=0;i<d.empTotals.length;i++){
       v=Number(d.empTotals[i].tot[j])||0;if(Math.abs(v)<0.005)continue;
-      emp=empBy["k"+String(d.empTotals[i].mat)];
-      if(!emp)throw new Error("Allocation impossible pour la rubrique "+(rub.code||rub.lib)+": agent "+d.empTotals[i].mat+" absent de la liste source.");
+      emp=empBy["k"+String(d.empTotals[i].mat)];      if(!emp)throw new Error("Allocation impossible pour la rubrique "+(rub.code||rub.lib)+": agent "+d.empTotals[i].mat+" absent de la liste source.");
       code=String(emp.corpsCode===undefined||emp.corpsCode===null?"":emp.corpsCode);
       if(!code)throw new Error("Allocation impossible pour la rubrique "+(rub.code||rub.lib)+": corps source manquant pour l'agent "+d.empTotals[i].mat+". Aucun montant ne sera redistribue.");
       if(!seenC["k"+code]){seenC["k"+code]=true;corps.push({code:code,name:emp.corpsName||""});}
